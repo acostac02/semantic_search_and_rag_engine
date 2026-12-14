@@ -1,0 +1,11 @@
+qdrant_data/
+
+cmake-build-*/
+build/
+
+.idea/
+
+*.o
+*.obj
+*.exe
+*.out
