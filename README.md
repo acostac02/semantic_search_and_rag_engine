@@ -77,3 +77,18 @@ explanation backed by the actual source code.
 - [ ] Batch embedding generation pipeline
 - [ ] Qdrant REST/gRPC client integration for vector & payload upsert
 - [ ] End-to-end RAG CLI / API interface for natural language codebase Q&A
+
+## PROJECT FOLDERS:
+src/ \
+├── files/        # discovery: discover_source_files, extension filters, ignore dirs \
+├── parsing/      # from source files to chunks \
+├── embedding/    # embedder client: text -> vector \
+├── vectordb/     # Qdrant client: collection, upsert... \
+├── indexing/     # orchestration: files -> parsing -> embedding -> vectordb \
+├── search/       # (final research) query -> embedding -> vectordb.search -> results \
+├── io/           #  \
+└── main.cpp \
+
+## NOTES
+Before implementing parsing for all the oop, the project will first use only c++.
+

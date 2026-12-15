@@ -2,12 +2,15 @@
 // Created by arisu on 14/12/2026.
 //
 
-#include "chunker.h"
+#include "CppChunker.h"
 
 #include <array>
+#include <vector>
 #include <algorithm>
 
-#include "ts_wrapper.hpp"
+#include "../../chunk.h"
+#include "../../ts_wrapper.h"
+
 #include <tree_sitter/api.h>
 
 namespace {
@@ -39,9 +42,6 @@ namespace {
      */
     std::string make_qualified(const std::string_view scope, const std::string_view name) {
         if (scope.empty()) return std::string(name);
-        if (name.find("::") != std::string_view::npos) {
-            return std::string(scope) + "::" + std::string(name);
-        }
         return std::string(scope) + "::" + std::string(name);
     }
 
@@ -72,35 +72,32 @@ namespace {
      */
     Function_names extract_fn_names(TSNode fn_node, const std::string_view source) {
         TSNode curr = ts_node_child_by_field_name(fn_node, "declarator", 10);
+        bool is_function = false;
 
         while (!ts_node_is_null(curr)) {
             const std::string_view type = ts_node_type(curr);
+
+            if (type == "function_declarator") is_function = true;
 
             if (is_declarator_wrapper(type)) {
                 curr = ts_node_child_by_field_name(curr, "declarator", 10);
                 continue;
             }
 
+            if (!is_function) return {};
+
             if (type == "qualified_identifier") {
-                std::string_view q_name = node_text(curr, source);
-
                 TSNode name_node = ts_node_child_by_field_name(curr, "name", 4);
-                std::string_view s_name = node_text(name_node, source);
-
-                return {s_name, q_name};
+                return {node_text(name_node, source), node_text(curr, source)};
             }
 
-            if (type == "identifier" ||
-                type == "field_identifier" ||
-                type == "operator_name" ||
-                type == "destructor_name") {
-                const std::string_view s_name = node_text(curr, source);
-                return {s_name, s_name};
-            }
-
-            curr = ts_node_child_by_field_name(curr, "declarator", 10);
+            if (type == "identifier" || type == "field_identifier" ||
+                type == "operator_name" || type == "destructor_name") {
+                const auto s = node_text(curr, source);
+                return {s, s};
+                }
+            return {};
         }
-
         return {};
     }
 
@@ -148,6 +145,8 @@ namespace {
                     ts_node_end_point(node).row + 1,
                     std::string(node_text(node, content))
                 });
+
+                return;
             }
         }
 
@@ -169,6 +168,8 @@ namespace {
                     ts_node_end_point(node).row + 1,
                     std::string(node_text(node, content))
                 });
+
+                return;
             }
         }
 
@@ -204,8 +205,8 @@ namespace {
     }
 }
 
-Chunker::Chunker(const TSLanguage *language)
-    : parser(setup_parser(language)) {
+CppChunker::CppChunker(const TSLanguage *language)
+    : parser_(setup_parser(language)) {
 }
 
 /**
@@ -218,10 +219,10 @@ Chunker::Chunker(const TSLanguage *language)
  * @param content Source file code content.
  * @return The build chunk list (as a vector).
  */
-std::vector<Chunk> Chunker::getChunks(const std::filesystem::path &path, std::string &content) {
+std::vector<Chunk> CppChunker::getChunks(const std::filesystem::path &path, const std::string &content) {
     std::vector<Chunk> chunks;
 
-    TreePtr tree = get_tree(parser.get(), content);
+    TreePtr tree = get_tree(parser_.get(), content);
     TSNode root = ts_tree_root_node(tree.get());
     visit(root, content, path, chunks);
 

@@ -24,7 +24,18 @@ FetchContent_Declare(
         SOURCE_SUBDIR non-esiste
 )
 
-FetchContent_MakeAvailable(tree-sitter tree-sitter-cpp)
+FetchContent_Declare(
+        httplib
+        GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+        GIT_TAG v0.70.0
+)
+
+FetchContent_Declare(
+        json
+        URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+)
+
+FetchContent_MakeAvailable(tree-sitter tree-sitter-cpp httplib json)
 
 add_library(tree-sitter-cpp STATIC
         ${tree-sitter-cpp_SOURCE_DIR}/src/parser.c
@@ -36,13 +47,30 @@ target_include_directories(tree-sitter-cpp PUBLIC
 
 
 add_executable(${PROJECT_NAME} main.cpp
-        src/parsing/chunker.cpp
-        src/parsing/chunker.h
-        src/parsing/chunk.hpp
-        src/parsing/ts_wrapper.hpp
-        src/io/file_operations.hpp
+        src/parsing/lang_chunkers/cpp/CppChunker.cpp
+        src/parsing/lang_chunkers/cpp/CppChunker.h
+        src/parsing/chunk.h
+        src/parsing/ts_wrapper.h
+        src/io/file_operations.h
+        src/files/file_methods.h
+        src/files/file_methods.cpp
+        src/indexing/Indexer.cpp
+        src/indexing/Indexer.h
+        src/parsing/IChunker.h
+        src/parsing/ChunkerRegistry.cpp
+        src/parsing/ChunkerRegistry.h
+        src/parsing/lang_chunkers/java/JavaChunker.cpp
+        src/parsing/lang_chunkers/java/JavaChunker.h
+        src/embedding/QwenEmbedder.cpp
+        src/embedding/QwenEmbedder.h
+        src/embedding/IEmbedder.h
 )
+
+if (WIN32)
+    target_compile_definitions(semantic_code_research PRIVATE _WIN32_WINNT=0x0A00)
+endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE src)
 
-target_link_libraries(${PROJECT_NAME} PRIVATE tree-sitter tree-sitter-cpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE tree-sitter tree-sitter-cpp httplib::httplib
+        nlohmann_json::nlohmann_json)
