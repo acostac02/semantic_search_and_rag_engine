@@ -67,6 +67,8 @@ add_executable(${PROJECT_NAME} main.cpp
         src/testing/test.cpp
         src/testing/chunk_testing.cpp
         src/testing/chunk_testing.h
+        src/vectordb/IVectorStore.cpp
+        src/vectordb/IVectorStore.h
 )
 
 if (WIN32)

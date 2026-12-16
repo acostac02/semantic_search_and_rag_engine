@@ -9,23 +9,12 @@
 #include <vector>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 
-namespace {
-    std::vector<std::string> supported_extensions = {".c", ".cpp", ".h", ".hpp"};
-
-    /**
-     * @brief Check if an extension is supported by checking in the supported extensions list.
-     *
-     * @param founded the founded extension
-     * @return true if the extension is supported
-     */
-    bool is_supported_extension(const std::string &founded) {
-        for (const auto &supported_extension : supported_extensions) {
-            if (founded == supported_extension) {
-                return true;
-            }
-        }
-        return false;
+/// Check if the project root exist
+void root_exists(const std::filesystem::path &node) {
+    if (!std::filesystem::exists(node)) {
+        throw std::invalid_argument("The path does not exist.");
     }
 }
 
@@ -37,36 +26,30 @@ namespace {
  * path to the path_vector.
  * The check on the symlink avoid infinite loops (link that points to an ancestor)
  *
- * @param node_path actual iteration node, could be a file or a directory.
+ * @param node actual iteration node, could be a file or a directory.
  * @param path_vector vector containing all the supported file paths.
  */
 void discover_source_files(
-    const std::filesystem::path& node_path,
-    std::vector<std::filesystem::path> &path_vector
-    ) {
+    const std::filesystem::path& node,
+    std::vector<std::filesystem::path>& path_vector,
+    const std::function<bool(const std::filesystem::path& ext)>& is_supported
+) {
+    namespace fs = std::filesystem;
 
-    if (!std::filesystem::exists(node_path)) {
-        throw std::invalid_argument("The root path does not exist.");
+    if (fs::is_directory(node) && !fs::is_symlink(node)) {
+        for (const auto& child : fs::directory_iterator(
+                 node, fs::directory_options::skip_permission_denied)) {
+            discover_source_files(child.path(), path_vector, is_supported);
+                 }
     }
-
-    //If is not a directory, check if it's a file with a valid extension
-    if (is_directory(node_path) && !std::filesystem::is_symlink(node_path)) {
-        for (const auto &child : std::filesystem::recursive_directory_iterator(
-            node_path,
-            std::filesystem::directory_options::skip_permission_denied)
-            ) {
-            discover_source_files(child.path(), path_vector);
+    else if (fs::is_regular_file(node)) {
+        if (is_supported(node.extension())) {
+            path_vector.push_back(node);
         }
     }
-
-    else if (is_regular_file(node_path)) {
-        if (is_directory(node_path.extension())) {
-            path_vector.push_back(node_path);
-        }
-    }
-    //end of scope
 }
 
+/// Read the file specified and return the content as string.
 std::string read_file(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
     if (!in) throw std::runtime_error("Cannot open " + p.string());

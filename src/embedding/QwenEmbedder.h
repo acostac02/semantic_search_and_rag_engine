@@ -13,7 +13,7 @@
 class QwenEmbedder final : public IEmbedder {
 public:
     explicit QwenEmbedder(const EmbedderConfig &conf);
-    std::vector<std::vector<float>> embedData(const std::vector<std::string> &texts);
+    std::vector<std::vector<float>> embed(const std::vector<std::string> &texts) override;
 
 private:
     EmbedderConfig conf_;
