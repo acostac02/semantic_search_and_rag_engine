@@ -1,0 +1,10 @@
+//
+// Created by arisu on 16/12/2026.
+//
+
+#ifndef SEMANTIC_CODE_RESEARCH_CHUNK_TESTING_H
+#define SEMANTIC_CODE_RESEARCH_CHUNK_TESTING_H
+
+void test();
+
+#endif //SEMANTIC_CODE_RESEARCH_CHUNK_TESTING_H

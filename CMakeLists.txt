@@ -64,6 +64,9 @@ add_executable(${PROJECT_NAME} main.cpp
         src/embedding/QwenEmbedder.cpp
         src/embedding/QwenEmbedder.h
         src/embedding/IEmbedder.h
+        src/testing/test.cpp
+        src/testing/chunk_testing.cpp
+        src/testing/chunk_testing.h
 )
 
 if (WIN32)

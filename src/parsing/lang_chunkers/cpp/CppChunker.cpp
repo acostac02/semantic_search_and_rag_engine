@@ -95,10 +95,69 @@ namespace {
                 type == "operator_name" || type == "destructor_name") {
                 const auto s = node_text(curr, source);
                 return {s, s};
-                }
+            }
             return {};
         }
         return {};
+    }
+
+    using ByteRange = std::pair<uint32_t, uint32_t>;
+
+    /**
+     * Verify if the node is a function definition, if true, get the body start and end (byte pos) and
+     * add to the out vector.
+     * If the actual node is not a function definition, recursively call the same function.
+     *
+     * @param node actual visited node
+     * @param out vector of {float, float} representing
+     */
+    void collect_body_ranges(const TSNode &node, std::vector<ByteRange> &out) {
+        if (std::string_view(ts_node_type(node)) == "function_definition") {
+            TSNode body = ts_node_child_by_field_name(node, "body", 4);
+            // elide only real bodies, not "= default" / "= delete"
+            if (!ts_node_is_null(body) &&
+                std::string_view(ts_node_type(body)) == "compound_statement") {
+                out.emplace_back(ts_node_start_byte(body), ts_node_end_byte(body));
+            }
+            return;
+        }
+        const uint32_t n = ts_node_named_child_count(node);
+        for (uint32_t i = 0; i < n; ++i)
+            collect_body_ranges(ts_node_named_child(node, i), out);
+    }
+
+    /**
+     * Builds a "skeleton" of a class or struct: the full declaration text with every function body
+     * replaced by the placeholder "{ ... }".
+     *
+     * Body ranges are collected via collect_body_ranges(), then the original text is copied piece by
+     * piece, skipping each body and emitting the placeholder in its place. Everything else (bases, fields,
+     * method signatures, pure declarations, "= default" / "= delete") is kept as is.
+     *
+     * Example:
+     *   input:   class A { int x; void f() { x++; } void g(); };
+     *   output:  class A { int x; void f() { ... } void g(); };
+     *
+     * @param node    class_specifier / struct_specifier node to summarize
+     * @param content full source text of the file the node belongs to (byte
+     *                offsets from tree-sitter refer to this buffer, not to the
+     *                class text alone)
+     * @return the class text with all function bodies elided
+     */
+    std::string class_skeleton(const TSNode &node, const std::string &content) {
+        std::vector<ByteRange> ranges;
+        collect_body_ranges(node, ranges); // DFS in order, so already sorted
+
+        const uint32_t end = ts_node_end_byte(node);
+        uint32_t pos = ts_node_start_byte(node);
+        std::string out;
+        for (auto [b, e]: ranges) {
+            out.append(content, pos, b - pos);
+            out += "{ ... }";
+            pos = e;
+        }
+        out.append(content, pos, end - pos);
+        return out;
     }
 
     /**
@@ -125,13 +184,10 @@ namespace {
             if (!ns_name.empty()) {
                 next_scope = make_qualified(current_scope, ns_name);
             }
-        }
-
-        else if (type == "function_definition") {
+        } else if (type == "function_definition") {
             const Function_names fn = extract_fn_names(node, content);
 
-            if(!fn.name.empty())
-            {
+            if (!fn.name.empty()) {
                 std::string q_name = make_qualified(current_scope, fn.qualified_name);
 
                 chunks.push_back(Chunk{
@@ -152,7 +208,6 @@ namespace {
 
         //function declaration
         else if (type == "declaration" || type == "field_declaration") {
-
             const Function_names fn = extract_fn_names(node, content);
             if (!fn.name.empty()) {
                 std::string q_name = make_qualified(current_scope, fn.qualified_name);
@@ -182,16 +237,16 @@ namespace {
                 std::string q_name = make_qualified(current_scope, class_name);
 
                 chunks.push_back(Chunk{
-                path,
-                ChunkKind::Class,
-                std::string(class_name),
-                q_name,
-                ts_node_start_byte(node),
-                ts_node_end_byte(node),
-                ts_node_start_point(node).row + 1,
-                ts_node_end_point(node).row + 1,
-                std::string(node_text(node, content))
-            });
+                    path,
+                    ChunkKind::Class,
+                    std::string(class_name),
+                    q_name,
+                    ts_node_start_byte(node),
+                    ts_node_end_byte(node),
+                    ts_node_start_point(node).row + 1,
+                    ts_node_end_point(node).row + 1,
+                    class_skeleton(node, content)
+                });
 
                 next_scope = std::move(q_name);
             }

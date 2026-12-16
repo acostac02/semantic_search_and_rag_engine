@@ -9,4 +9,6 @@
 
 std::vector<std::filesystem::path> discover_source_files(const std::filesystem::path& root_path);
 
+std::string read_file(const std::filesystem::path& p);
+
 #endif //SEMANTIC_CODE_RESEARCH_FILE_ITERATOR_H

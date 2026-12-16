@@ -7,8 +7,8 @@
 #include "file_methods.h"
 
 #include <vector>
-#include <cstdint>
 #include <filesystem>
+#include <fstream>
 
 namespace {
     std::vector<std::string> supported_extensions = {".c", ".cpp", ".h", ".hpp"};
@@ -65,6 +65,14 @@ void discover_source_files(
         }
     }
     //end of scope
+}
+
+std::string read_file(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    if (!in) throw std::runtime_error("Cannot open " + p.string());
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
 }
 
 #endif

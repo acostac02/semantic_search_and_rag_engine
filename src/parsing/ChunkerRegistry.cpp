@@ -13,7 +13,7 @@
  * @param factory
  */
 void ChunkerRegistry::register_language(const std::vector<std::string> &exts, const Factory& factory) {
-    const size_t index = ext_to_entry_.size();
+    const size_t index = entries_.size();
 
     entries_.push_back({factory, nullptr});
     for (const auto& ext : exts) {
