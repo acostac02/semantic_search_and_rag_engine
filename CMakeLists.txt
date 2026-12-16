@@ -51,7 +51,6 @@ add_executable(${PROJECT_NAME} main.cpp
         src/parsing/lang_chunkers/cpp/CppChunker.h
         src/parsing/chunk.h
         src/parsing/ts_wrapper.h
-        src/io/file_operations.h
         src/files/file_methods.h
         src/files/file_methods.cpp
         src/indexing/Indexer.cpp
@@ -69,6 +68,10 @@ add_executable(${PROJECT_NAME} main.cpp
         src/testing/chunk_testing.h
         src/vectordb/IVectorStore.cpp
         src/vectordb/IVectorStore.h
+        src/vectordb/QdrantStore.cpp
+        src/vectordb/QdrantStore.h
+        src/infrastructure/ServiceManager.cpp
+        src/infrastructure/ServiceManager.h
 )
 
 if (WIN32)

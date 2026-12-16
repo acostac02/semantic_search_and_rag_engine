@@ -74,7 +74,7 @@ explanation backed by the actual source code.
 
 - [x] Tree-sitter C++ parser wrapper with RAII memory management
 - [x] Recursive AST visitor for functions, methods, classes, and qualified names
-- [ ] Batch embedding generation pipeline
+- [x] Batch embedding generation pipeline
 - [ ] Qdrant REST/gRPC client integration for vector & payload upsert
 - [ ] End-to-end RAG CLI / API interface for natural language codebase Q&A
 
@@ -86,8 +86,26 @@ src/ \
 ├── vectordb/     # Qdrant client: collection, upsert... \
 ├── indexing/     # orchestration: files -> parsing -> embedding -> vectordb \
 ├── search/       # (final research) query -> embedding -> vectordb.search -> results \
-├── io/           #  \
+├── infrastructure/ #services management (for now only docker) \
+├── testing/      # development-along tests \
 └── main.cpp \
+
+--
+
+## DOCKER SERVICES
+
+he project uses **Docker Compose** to run the vector database and local AI models in isolated containers, avoiding port conflicts with any host-installed Ollama instance (`11434`).
+
+| Service | Container | Host Port | Role |
+| :--- | :--- | :--- | :--- |
+| **Qdrant** | `qdrant` | `6333` | Vector database for semantic search and storage |
+| **Ollama (Embed)** | `ollama-embed` | `11435` | Embedding generation (`qwen3-embedding:4b`) |
+| **Ollama (LLM)** | `ollama-llm` | `11436` | Text generation (`qwen3.5:4b`) |
+
+* **Automated Lifecycle:** `ServiceManager` automatically starts required containers (`docker compose up -d`) and polls their health endpoints (`/healthz`, `/`) before running tasks.
+* **Resource Management:** Model containers can be stopped individually after execution to free RAM/VRAM while keeping Qdrant running.
+
+---
 
 ## NOTES
 Before implementing parsing for all the oop, the project will first use only c++.

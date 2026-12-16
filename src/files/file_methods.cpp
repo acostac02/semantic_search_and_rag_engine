@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
+#include <string>
 
 /// Check if the project root exist
 void root_exists(const std::filesystem::path &node) {
@@ -30,19 +32,18 @@ void root_exists(const std::filesystem::path &node) {
  * @param path_vector vector containing all the supported file paths.
  */
 void discover_source_files(
-    const std::filesystem::path& node,
-    std::vector<std::filesystem::path>& path_vector,
-    const std::function<bool(const std::filesystem::path& ext)>& is_supported
+    const std::filesystem::path &node,
+    std::vector<std::filesystem::path> &path_vector,
+    const std::function<bool(const std::filesystem::path &ext)> &is_supported
 ) {
     namespace fs = std::filesystem;
 
     if (fs::is_directory(node) && !fs::is_symlink(node)) {
-        for (const auto& child : fs::directory_iterator(
+        for (const auto &child: fs::directory_iterator(
                  node, fs::directory_options::skip_permission_denied)) {
             discover_source_files(child.path(), path_vector, is_supported);
-                 }
-    }
-    else if (fs::is_regular_file(node)) {
+        }
+    } else if (fs::is_regular_file(node)) {
         if (is_supported(node.extension())) {
             path_vector.push_back(node);
         }
@@ -50,12 +51,55 @@ void discover_source_files(
 }
 
 /// Read the file specified and return the content as string.
-std::string read_file(const std::filesystem::path& p) {
+std::string read_file(const std::filesystem::path &p) {
     std::ifstream in(p, std::ios::binary);
     if (!in) throw std::runtime_error("Cannot open " + p.string());
     std::ostringstream ss;
     ss << in.rdbuf();
     return ss.str();
+}
+
+std::unordered_map<std::string, std::string> load_env(const std::filesystem::path &file) {
+    std::unordered_map<std::string, std::string> env;
+    std::ifstream in(file);
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        const auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        std::string val = line.substr(eq + 1);
+        if (val.size() >= 2 && val.front() == '"' && val.back() == '"')
+            val = val.substr(1, val.size() - 2);
+        if (!val.empty() && val.back() == '\r') val.pop_back();
+        env[key] = val;
+    }
+    return env;
+}
+
+std::string get_required_env_str(const std::string &key, const std::unordered_map<std::string, std::string> &env) {
+    if (auto it = env.find(key); it != env.end() && !it->second.empty()) {
+        return it->second;
+    }
+    throw std::runtime_error("Missing required env var: " + key);
+}
+
+int get_required_env_int(const std::string &key,
+                         const std::unordered_map<std::string, std::string> &env
+) {
+    const std::string val = get_required_env_str(key, env);
+
+    try {
+        size_t pos = 0;
+        int result = std::stoi(val, &pos);
+
+        if (pos != val.size()) {
+            throw std::invalid_argument("Trailing characters");
+        }
+        return result;
+    } catch (const std::exception &) {
+        throw std::runtime_error("Invalid integer for env var '" + key + "': " + val);
+    }
 }
 
 #endif

@@ -1,4 +1,6 @@
 qdrant_data/
+ollama_llm_data/
+ollama_embed_data/
 
 cmake-build-*/
 build/

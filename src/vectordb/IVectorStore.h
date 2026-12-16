@@ -12,7 +12,10 @@
 class IVectorStore {
 
 public:
-    void upsert(std::vector<Chunk> &pending_, std::vector<std::vector<float>>);
+    virtual ~IVectorStore() = default;
+    virtual void ensure_collection(size_t dim) = 0;
+    virtual void upsert(const std::vector<Chunk>& chunks,
+                        const std::vector<std::vector<float>>& vectors) = 0;
 };
 
 

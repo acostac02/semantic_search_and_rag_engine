@@ -1,9 +1,43 @@
 services:
   qdrant:
     image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
     ports:
       - "6333:6333"
     volumes:
-      - "./qdrant_data:/qdrant/storage"
-volumes:
-  qdrant_data:
+      - ./qdrant_data:/qdrant/storage
+
+  ollama-embed:
+    image: ollama/ollama:latest
+    container_name: ollama-embed
+    restart: unless-stopped
+    ports:
+      - "11435:11434"
+    volumes:
+      - ./ollama_embed_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        SERVER_PID=$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull qwen3-embedding:4b
+        wait $SERVER_PI
+
+  ollama-llm:
+    image: ollama/ollama:latest
+    container_name: ollama-llm
+    restart: unless-stopped
+    ports:
+      - "11436:11434"
+    volumes:
+      - ./ollama_llm_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        SERVER_PID=$!
+        until ollama list >/dev/null 2>&1; do sleep 1; done
+        ollama pull qwen3.5:4b
+        wait $SERVER_PI
