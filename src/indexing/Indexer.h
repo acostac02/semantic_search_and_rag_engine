@@ -11,10 +11,18 @@
 
 #include <filesystem>
 
+#include "infrastructure/ServiceManager.h"
+
 
 class Indexer {
 public:
-    Indexer(IEmbedder &embedder, ChunkerRegistry &registry, IVectorStore &vector_store);
+    Indexer(
+        IEmbedder &embedder,
+        ChunkerRegistry &registry,
+        IVectorStore &vector_store,
+        ServiceManager &service_manager,
+        ServiceSpecs &embedder_specs
+        );
     ~Indexer() = default;
 
     void index_project(const std::filesystem::path &root);
@@ -23,6 +31,8 @@ private:
     IEmbedder &embedder_;
     ChunkerRegistry &registry_;
     IVectorStore &vector_store_;
+    ServiceManager &service_manager_;
+    ServiceSpecs &embedder_specs_;
 
     std::vector<Chunk> pending_;
 

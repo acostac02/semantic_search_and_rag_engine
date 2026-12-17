@@ -21,7 +21,7 @@ namespace {
 
 QwenEmbedder::QwenEmbedder(const EmbedderConfig &conf)
     : conf_(conf), client_(conf.host, conf.port) {
-    client_.set_keep_alive(true);
+    client_.set_keep_alive(false);
     client_.set_read_timeout(conf_.timeout_s, 0);
 }
 
@@ -35,6 +35,7 @@ QwenEmbedder::QwenEmbedder(const EmbedderConfig &conf)
  * @throws std::runtime_error if after the last retry an error occurs.
  */
 std::vector<std::vector<float> > QwenEmbedder::embed(const std::vector<std::string> &texts) {
+    std::cout << "Start embedding a chunk of: " << texts.size() << " texts" << std::endl;
     std::chrono::milliseconds delay{500};
 
     nlohmann::json body = {
@@ -45,16 +46,34 @@ std::vector<std::vector<float> > QwenEmbedder::embed(const std::vector<std::stri
     for (int i = 0; ; ++i) {
         auto res = client_.Post("/api/embed", body.dump(), "application/json");
 
+        if (!res) {
+            std::cerr << "[EMBEDDER] Connection error: "
+                      << httplib::to_string(res.error())
+                      << std::endl;
+        } else {
+            std::cerr << "[EMBEDDER] HTTP: "
+                      << res->status << std::endl;
+
+            if (res->status != 200) {
+                std::cerr << "[EMBEDDER] Body: "
+                          << res->body << std::endl;
+            }
+        }
+
         const bool transient = !res || res->status == 429 || res->status == 500;
 
-        if (res && res->status != 200) {
+        if (res && res->status == 200) {
             auto j = nlohmann::json::parse(res->body);
+            std::cout << "Embedded with success." << std::endl;
             return j.at("embeddings").get<std::vector<std::vector<float> > >();
         }
 
         if (!transient || i == kMaxAttempts) {
+            std::cerr << "Max embedder attempts reached." << std::endl;
             throw std::runtime_error(describe_error(res));
         }
+
+        std::cerr << "Embedder error, retry number: " << i << std::endl;
 
         std::this_thread::sleep_for(delay);
         delay *= 2;

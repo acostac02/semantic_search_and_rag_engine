@@ -7,8 +7,50 @@
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 
-QdrantStore::QdrantStore(const Qdrant_config &config) :
-conf_(config), client_(conf_.host, conf_.port){
+namespace {
+
+    const int max_retry = 3;
+    int delay_ms = 200;
+
+    /**
+     * Implementation of Fowler–Noll–Vo hash function to build the chunk id (for the qdrant point)
+     * with the three chunk filed:
+     * - file path;
+     * - qualified name;
+     * - content (text).
+     *
+     * For each field to be hashed (file_path, qualified_name, text):
+     * 1. For each byte of data in the field:
+     *    hash = (hash XOR byte) * prime
+     * 2. At the end of the field, process the 0xFF delimiter:
+     *    hash = (hash XOR 0xFF) * prime
+     *
+     * @param c chunk to generate the id.
+     * @return a deterministic uint64_t id.
+     */
+    uint64_t generate_chunk_id(const Chunk &c) {
+        constexpr uint64_t prime = 1099511628211ULL;
+        uint64_t hash = 14695981039346656037ULL;
+
+        auto hash_bytes = [&](const std::string_view sv) {
+            for (const unsigned char ch : sv) {
+                hash ^= ch;
+                hash *= prime;
+            }
+
+            hash ^= 0xFF;
+            hash *= prime;
+        };
+
+        hash_bytes(c.file_path.generic_string());
+        hash_bytes(c.qualified_name);
+        hash_bytes(c.text);
+
+        return hash;
+    }
+}
+
+QdrantStore::QdrantStore(const Qdrant_config &config) : conf_(config), client_(conf_.host, conf_.port) {
     client_.set_keep_alive(true);
     client_.set_read_timeout(conf_.timeout_s, 0);
     client_.set_write_timeout(conf_.timeout_s, 0);
@@ -23,22 +65,23 @@ conf_(config), client_(conf_.host, conf_.port){
  * @param dim
  */
 void QdrantStore::ensure_collection(size_t dim) {
-    const std::string path = "/collections/"+conf_.collection;
+    const std::string path = "/collections/" + conf_.collection;
     auto res = client_.Get(path);
 
     if (!res) {
         throw std::runtime_error("Qdrant unreachable: " + httplib::to_string(res.error()));
     }
 
-    if (res->status == 404) { //not found, create the collection
+    if (res->status == 404) {
+        //not found, create the collection
 
         nlohmann::json body = {{"vectors", {{"size", dim}, {"distance", "Cosine"}}}};
         auto r = client_.Put(path, body.dump(), "application/json");
 
         if (!r || r->status != 200) {
             throw std::runtime_error("Cannot create collection: " + (r ? r->body : httplib::to_string(r.error())));
-            return;
         }
+        return;
     }
 
     if (res->status != 200) {
@@ -46,8 +89,8 @@ void QdrantStore::ensure_collection(size_t dim) {
     }
 
     const auto j = nlohmann::json::parse(res->body);
-    const auto& vectors = j.at("result").at("config").at("params").at("vectors");
-    const auto& distance = vectors.at("distance");
+    const auto &vectors = j.at("result").at("config").at("params").at("vectors");
+    const auto &distance = vectors.at("distance");
 
     if (!vectors.contains("size"))
         throw std::runtime_error("Collection uses named vectors, unsupported by this code");
@@ -66,10 +109,66 @@ void QdrantStore::ensure_collection(size_t dim) {
 
 
 void QdrantStore::upsert(const std::vector<Chunk> &chunks, const std::vector<std::vector<float> > &vectors) {
+    if (chunks.size() != vectors.size()) {
+        throw std::invalid_argument("Chunks vector dimension != embedding vector dimension.");
+    }
+    if (chunks.empty() || vectors.empty()) {
+        throw std::invalid_argument("Chunks vector / embedding vector cannot be empty.");
+    }
 
+    nlohmann::json body;
+    body["points"] = nlohmann::json::array();
+
+    for (size_t i = 0; i < chunks.size(); ++i) {
+        const auto &c = chunks.at(i);
+
+        uint64_t id = generate_chunk_id(c);
+
+        body["points"].push_back({
+            {"id", id},
+            {"vector", vectors[i]},
+            {
+                "payload", {
+                    {"file_path", c.file_path.generic_string()},
+                    {"kind", c.kind},
+                    {"name", c.name},
+                    {"qualified_name", c.qualified_name},
+                    {"start_byte", c.start_byte},
+                    {"end_byte", c.end_byte},
+                    {"start_line", c.start_line},
+                    {"end_line", c.end_line},
+                    {"text", c.text}
+                }
+            }
+        });
+    }
+
+    const std::string json_payload = body.dump();
+
+    const std::string path = "/collections/" + conf_.collection + "/points?wait=true";
+
+    for (int i = 1; i<=max_retry; ++i) {
+        auto res = client_.Put(path, json_payload, "application/json");
+
+        if (res && res->status == 200) {
+            return;
+        }
+
+        //client error
+        if (res && res->status >= 400 && res->status < 500 && res->status != 429) {
+            throw std::runtime_error(
+                "Qdrant client error (" + std::to_string(res->status) + "): " + res->body
+            );
+        }
+
+        if (i == max_retry) {
+            if (!res) {
+                throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
+            }
+            throw std::runtime_error("Qdrant server error (" + std::to_string(res->status) + "): " + res->body);
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
+        delay_ms *= 2;
+    }
 }
-
-
-
-
-

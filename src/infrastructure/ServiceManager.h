@@ -18,11 +18,11 @@ struct ServiceSpecs {
 class ServiceManager {
 public:
     explicit ServiceManager(std::filesystem::path &service_path);
-    void ensure_running(ServiceSpecs &spec);
+    void ensure_running(const ServiceSpecs &spec);
     void remove_service(const ServiceSpecs &spec);
     void stop_container(const ServiceSpecs &spec);
 
-    bool is_up(ServiceSpecs &spec) const;
+    bool is_up(const ServiceSpecs &spec) const;
 
     private:
 

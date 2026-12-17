@@ -72,6 +72,8 @@ add_executable(${PROJECT_NAME} main.cpp
         src/vectordb/QdrantStore.h
         src/infrastructure/ServiceManager.cpp
         src/infrastructure/ServiceManager.h
+        src/infrastructure/ScopedService.h
+        src/infrastructure/ScopedService.cpp
 )
 
 if (WIN32)

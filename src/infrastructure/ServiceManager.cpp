@@ -7,8 +7,8 @@
 #include <httplib.h>
 #include <stdexcept>
 
-ServiceManager::ServiceManager(std::filesystem::path &service_path) :
-compose_file_(service_path){}
+ServiceManager::ServiceManager(std::filesystem::path &service_path) : compose_file_(service_path) {
+}
 
 /**
  * @brief Checks if a docker service is up by sending a health request.
@@ -16,8 +16,7 @@ compose_file_(service_path){}
  * @param spec the service spec struct
  * @return true if the service is up (response with 200 as status).
  */
-bool ServiceManager::is_up(ServiceSpecs &spec) const {
-
+bool ServiceManager::is_up(const ServiceSpecs &spec) const {
     httplib::Client client(spec.host, spec.port);
     client.set_connection_timeout(1);
     client.set_read_timeout(2, 0);
@@ -43,8 +42,7 @@ bool ServiceManager::is_up(ServiceSpecs &spec) const {
  * checks.
  *
  */
-void ServiceManager::ensure_running(ServiceSpecs &spec) {
-
+void ServiceManager::ensure_running(const ServiceSpecs &spec) {
     if (is_up(spec)) {
         return;
     }
@@ -55,10 +53,13 @@ void ServiceManager::ensure_running(ServiceSpecs &spec) {
         throw std::runtime_error("Cannot start '" + spec.name +
                                  "': Docker not available or compose failed");
 
-    for (int i = 0; i < 30; ++i) {
-        std::this_thread::sleep_for(std::chrono::seconds(3));
-        if (is_up(spec)) return;
+    for (int i = 0; i < 60; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (is_up(spec)) {
+            return;
+        }
     }
+
     throw std::runtime_error("Service '" + spec.name + "' did not become ready");
 }
 
@@ -79,7 +80,3 @@ void ServiceManager::remove_service(const ServiceSpecs &spec) {
         throw std::runtime_error("Cannot remove '" + spec.name + "'");
     }
 }
-
-
-
-

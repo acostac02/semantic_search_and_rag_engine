@@ -12,12 +12,23 @@
 #include <filesystem>
 #include <iostream>
 
+#include "infrastructure/ScopedService.h"
+
 namespace {
-    constexpr uint32_t kMaxBatchItems = 32;
+    constexpr uint32_t kMaxBatchItems = 5;
 }
 
-Indexer::Indexer(IEmbedder &embedder, ChunkerRegistry &registry, IVectorStore &vector_store) : embedder_(embedder),
-    registry_(registry), vector_store_(vector_store) {
+Indexer::Indexer(
+    IEmbedder &embedder,
+    ChunkerRegistry &registry,
+    IVectorStore &vector_store,
+    ServiceManager &service_manager,
+    ServiceSpecs &embedder_specs
+) : embedder_(embedder),
+    registry_(registry),
+    vector_store_(vector_store),
+    service_manager_(service_manager),
+    embedder_specs_(embedder_specs) {
 }
 
 /**
@@ -33,13 +44,18 @@ void Indexer::flush() {
         return;
     }
 
-    std::vector<std::string> texts(pending_.size());
+    std::cout << "Pending size: " << pending_.size() << std::endl;
+
+    std::vector<std::string> texts;
+    texts.reserve(pending_.size());
 
     for (auto &c: pending_) {
         texts.push_back(c.file_path.generic_string() + "\n" + c.qualified_name + "\n" + c.text);
     }
 
     const auto vectors = embedder_.embed(texts);
+    std::cout << "Returned vectors: " << vectors.size() << std::endl;
+
     if (vectors.size() != pending_.size()) {
         throw std::runtime_error("Embedder returned a wrong number of vectors.");
     }
@@ -71,6 +87,8 @@ void Indexer::index_project(const std::filesystem::path &root) {
             return registry_.is_supported(ext);
         });
 
+    ScopedService embedder_guard(service_manager_, embedder_specs_);
+
     for (const auto &file: files) {
         std::vector<Chunk> chunks;
 
@@ -92,7 +110,6 @@ void Indexer::index_project(const std::filesystem::path &root) {
             }
 
             chunks = c->getChunks(file, content);
-
         } catch (const std::exception &e) {
             std::cerr << "Skipping " << file << ": " << e.what() << "\n";
         }
