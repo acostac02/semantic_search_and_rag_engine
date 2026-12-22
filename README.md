@@ -75,7 +75,7 @@ explanation backed by the actual source code.
 - [x] Tree-sitter C++ parser wrapper with RAII memory management
 - [x] Recursive AST visitor for functions, methods, classes, and qualified names
 - [x] Batch embedding generation pipeline
-- [ ] Qdrant REST/gRPC client integration for vector & payload upsert
+- [x] Qdrant REST/gRPC client integration for vector & payload upsert
 - [ ] End-to-end RAG CLI / API interface for natural language codebase Q&A
 
 ## PROJECT FOLDERS:
@@ -106,6 +106,22 @@ he project uses **Docker Compose** to run the vector database and local AI model
 * **Resource Management:** Model containers can be stopped individually after execution to free RAM/VRAM while keeping Qdrant running.
 
 ---
+
+## Retrieval Evaluation
+
+The retrieval system is evaluated against a predefined
+gold set of natural-language queries and expected code chunks.
+
+Performance is measured using three metrics:
+- **Recall@K**: Fraction of expected chunks retrieved.
+- **Hit Rate@K**: Percentage of queries with at least one relevant result.
+- **MRR@K**: Average reciprocal rank of the first relevant result.
+
+Evaluation is performed at K = {1, 3, 5, 10}.
+
+For detailed information about the evaluation methodology,
+ground-truth dataset, and experimental results, see
+[Retrieval Evaluation](docs/retrieval-evaluation.md).
 
 ## NOTES
 Before implementing parsing for all the oop, the project will first use only c++.

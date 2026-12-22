@@ -13,7 +13,8 @@
 class QwenEmbedder final : public IEmbedder {
 public:
     explicit QwenEmbedder(const EmbedderConfig &conf);
-    std::vector<std::vector<float>> embed(const std::vector<std::string> &texts) override;
+    std::vector<std::vector<float>> embed_documents(const std::vector<std::string> &texts) override;
+    std::vector<float> embed_query(const std::string &query) override;
 
 private:
     EmbedderConfig conf_;

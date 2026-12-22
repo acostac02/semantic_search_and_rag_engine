@@ -7,6 +7,10 @@
 #include <httplib.h>
 #include <stdexcept>
 
+namespace {
+    constexpr int kWaitTimeoutS = 3600;   // permits the first download of the model
+}
+
 ServiceManager::ServiceManager(std::filesystem::path &service_path) : compose_file_(service_path) {
 }
 
@@ -43,24 +47,28 @@ bool ServiceManager::is_up(const ServiceSpecs &spec) const {
  *
  */
 void ServiceManager::ensure_running(const ServiceSpecs &spec) {
-    if (is_up(spec)) {
+    if (!spec.has_healthcheck && is_up(spec)) {
         return;
     }
 
     const std::string cmd = "docker compose -f \"" + compose_file_.string() +
-                            "\" up -d " + spec.name;
-    if (std::system(cmd.c_str()) != 0)
-        throw std::runtime_error("Cannot start '" + spec.name +
-                                 "': Docker not available or compose failed");
+                            "\" up -d --wait --wait-timeout " + std::to_string(kWaitTimeoutS) +
+                            " " + spec.name;
 
-    for (int i = 0; i < 60; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        if (is_up(spec)) {
-            return;
-        }
+    if (std::system(cmd.c_str()) != 0) {
+        throw std::runtime_error("Cannot start '" + spec.name +
+                                 "': Docker unavailable, compose failed, or the service "
+                                 "did not become healthy in time (check: docker logs " +
+                                 spec.name + ")");
     }
 
-    throw std::runtime_error("Service '" + spec.name + "' did not become ready");
+    for (int i = 0; i < 20; ++i) {
+        if (is_up(spec)) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
+
+    throw std::runtime_error("Service '" + spec.name + "' is healthy but unreachable on " +
+                             spec.host + ":" + std::to_string(spec.port));
 }
 
 ///Stops a docker container

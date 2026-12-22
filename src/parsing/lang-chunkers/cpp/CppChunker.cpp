@@ -40,8 +40,12 @@ namespace {
      * @param name Current element name.
      * @return the complete qualified name.
      */
-    std::string make_qualified(const std::string_view scope, const std::string_view name) {
+    std::string make_qualified(std::string_view scope, std::string_view name) {
         if (scope.empty()) return std::string(name);
+        if (name.size() > scope.size() + 2 &&
+            name.substr(0, scope.size()) == scope &&
+            name.substr(scope.size(), 2) == "::")
+            return std::string(name);    //already qualified
         return std::string(scope) + "::" + std::string(name);
     }
 

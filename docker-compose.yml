@@ -11,33 +11,39 @@ services:
   ollama-embed:
     image: ollama/ollama:latest
     container_name: ollama-embed
-    restart: unless-stopped
+    restart: "no"
     ports:
-      - "11435:11434"
+      - "127.0.0.1:11435:11434"
     volumes:
       - ./ollama_embed_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         ollama serve &
-        SERVER_PID=$!
+        SERVER_PID=$$!
         until ollama list >/dev/null 2>&1; do sleep 1; done
         ollama pull qwen3-embedding:4b
-        wait $SERVER_PI
+        wait $$SERVER_PI
 
   ollama-llm:
     image: ollama/ollama:latest
     container_name: ollama-llm
-    restart: unless-stopped
+    restart: "no"
     ports:
-      - "11436:11434"
+      - "127.0.0.1:11436:11434"
     volumes:
       - ./ollama_llm_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         ollama serve &
-        SERVER_PID=$!
+        SERVER_PID=$$!
         until ollama list >/dev/null 2>&1; do sleep 1; done
-        ollama pull qwen3.5:4b
-        wait $SERVER_PI
+        ollama list | grep -q "qwen3.5:4b" || ollama pull qwen3.5:4b
+        wait $$SERVER_PID
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q 'qwen3.5:4b'"]
+      interval: 5s
+      timeout: 5s
+      retries: 600
+      start_period: 10s

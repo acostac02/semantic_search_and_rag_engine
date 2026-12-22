@@ -12,6 +12,7 @@ struct ServiceSpecs {
     std::string host;
     int port;
     std::string health_path;
+    bool has_healthcheck = false;
 };
 
 

@@ -1,0 +1,15 @@
+[
+  {
+    "q": "How is a protocol name in text converted into an enum value, ignoring case?",
+    "expected": [
+      "ns::class::method"
+    ]
+  },
+  {
+    "q": "What is returned when the protocol of a URL is not recognized?",
+    "expected": [
+      "class::method1",
+      "ns::class::method2"
+    ]
+  }
+]

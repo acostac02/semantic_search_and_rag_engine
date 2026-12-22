@@ -19,9 +19,7 @@ public:
     Indexer(
         IEmbedder &embedder,
         ChunkerRegistry &registry,
-        IVectorStore &vector_store,
-        ServiceManager &service_manager,
-        ServiceSpecs &embedder_specs
+        IVectorStore &vector_store
         );
     ~Indexer() = default;
 
@@ -31,8 +29,6 @@ private:
     IEmbedder &embedder_;
     ChunkerRegistry &registry_;
     IVectorStore &vector_store_;
-    ServiceManager &service_manager_;
-    ServiceSpecs &embedder_specs_;
 
     std::vector<Chunk> pending_;
 

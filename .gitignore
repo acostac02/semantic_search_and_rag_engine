@@ -5,6 +5,8 @@ ollama_embed_data/
 cmake-build-*/
 build/
 
+gold-set.json
+
 .idea/
 
 *.o

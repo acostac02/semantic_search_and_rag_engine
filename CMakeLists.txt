@@ -47,8 +47,8 @@ target_include_directories(tree-sitter-cpp PUBLIC
 
 
 add_executable(${PROJECT_NAME} main.cpp
-        src/parsing/lang_chunkers/cpp/CppChunker.cpp
-        src/parsing/lang_chunkers/cpp/CppChunker.h
+        src/parsing/lang-chunkers/cpp/CppChunker.cpp
+        src/parsing/lang-chunkers/cpp/CppChunker.h
         src/parsing/chunk.h
         src/parsing/ts_wrapper.h
         src/files/file_methods.h
@@ -58,14 +58,11 @@ add_executable(${PROJECT_NAME} main.cpp
         src/parsing/IChunker.h
         src/parsing/ChunkerRegistry.cpp
         src/parsing/ChunkerRegistry.h
-        src/parsing/lang_chunkers/java/JavaChunker.cpp
-        src/parsing/lang_chunkers/java/JavaChunker.h
+        src/parsing/lang-chunkers/java/JavaChunker.cpp
+        src/parsing/lang-chunkers/java/JavaChunker.h
         src/embedding/QwenEmbedder.cpp
         src/embedding/QwenEmbedder.h
         src/embedding/IEmbedder.h
-        src/testing/test.cpp
-        src/testing/chunk_testing.cpp
-        src/testing/chunk_testing.h
         src/vectordb/IVectorStore.cpp
         src/vectordb/IVectorStore.h
         src/vectordb/QdrantStore.cpp
@@ -74,6 +71,15 @@ add_executable(${PROJECT_NAME} main.cpp
         src/infrastructure/ServiceManager.h
         src/infrastructure/ScopedService.h
         src/infrastructure/ScopedService.cpp
+        src/search/CodeSearcher.cpp
+        src/search/CodeSearcher.h
+        src/llm/ILlm.h
+        src/llm/OllamaLlm.cpp
+        src/llm/OllamaLlm.h
+        src/llm/prompt_builder.h
+        src/common/errors.h
+        src/llm/prompt_builder.cpp
+        src/testing/retrieval-metrics.h
 )
 
 if (WIN32)

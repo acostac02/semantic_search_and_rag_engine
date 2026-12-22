@@ -25,6 +25,8 @@ public:
     void ensure_collection(size_t dim) override;
     void upsert(const std::vector<Chunk>& chunks,
                 const std::vector<std::vector<float>>& vectors) override;
+    std::vector<SearchResult> search(const std::vector<float> &query_vector, size_t limit) override;
+
 private:
     Qdrant_config conf_;
     httplib::Client client_;

@@ -15,21 +15,17 @@
 #include "infrastructure/ScopedService.h"
 
 namespace {
-    constexpr uint32_t kMaxBatchItems = 5;
+    constexpr uint32_t kMaxBatchItems = 1;
 }
 
 Indexer::Indexer(
     IEmbedder &embedder,
     ChunkerRegistry &registry,
-    IVectorStore &vector_store,
-    ServiceManager &service_manager,
-    ServiceSpecs &embedder_specs
+    IVectorStore &vector_store
+
 ) : embedder_(embedder),
     registry_(registry),
-    vector_store_(vector_store),
-    service_manager_(service_manager),
-    embedder_specs_(embedder_specs) {
-}
+    vector_store_(vector_store){}
 
 /**
  * @brief Flushes the pending chunk by calling the embedder model and the storage.
@@ -53,7 +49,7 @@ void Indexer::flush() {
         texts.push_back(c.file_path.generic_string() + "\n" + c.qualified_name + "\n" + c.text);
     }
 
-    const auto vectors = embedder_.embed(texts);
+    const auto vectors = embedder_.embed_documents(texts);
     std::cout << "Returned vectors: " << vectors.size() << std::endl;
 
     if (vectors.size() != pending_.size()) {
@@ -86,8 +82,6 @@ void Indexer::index_project(const std::filesystem::path &root) {
         root, files, [&](const std::filesystem::path &ext) {
             return registry_.is_supported(ext);
         });
-
-    ScopedService embedder_guard(service_manager_, embedder_specs_);
 
     for (const auto &file: files) {
         std::vector<Chunk> chunks;

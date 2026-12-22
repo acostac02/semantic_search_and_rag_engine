@@ -18,7 +18,8 @@ class IEmbedder {
 public:
     virtual ~IEmbedder() = default;
 
-    virtual std::vector<std::vector<float> > embed(const std::vector<std::string> &texts) = 0;
+    virtual std::vector<std::vector<float> > embed_documents(const std::vector<std::string> &texts) = 0;
+    virtual std::vector<float> embed_query(const std::string &query) = 0;
 };
 
 #endif //SEMANTIC_CODE_RESEARCH_IEMBEDDER_H
