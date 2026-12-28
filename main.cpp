@@ -54,7 +54,7 @@ int main(int argc, char* argv[]) {
         SetConsoleOutputCP(CP_UTF8)
 #endif
 
-        auto env = load_env("C:/Users/arisu/CLionProjects/semantic_code_research/.env");
+        auto env = load_env("C:\\Users\\arisu\\OneDrive\\Desktop\\progetti\\semantic_code_research\\.env");
 
         std::filesystem::path target_path;
 
@@ -122,7 +122,7 @@ int main(int argc, char* argv[]) {
         Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
-            "semantic_code_research_collection"
+            "test"
         };
 
         LlmConfig llm_config{
@@ -134,7 +134,7 @@ int main(int argc, char* argv[]) {
 
         manager.ensure_running(qdrant_service);
 
-        std::vector<std::string> supported_extensions = {".c", ".cpp", ".h", ".hpp"};
+        std::vector<std::string> supported_extensions = {".c", ".cpp", ".h", ".hpp", ".cc"};
 
         ChunkerRegistry registry{};
         registry.register_language(supported_extensions,
@@ -150,7 +150,7 @@ int main(int argc, char* argv[]) {
         //INDEX THE PROJECT
         //Build indexer, build the scoped service (manages the automatic compose up and stop of the embedder)
         //and index the project
-        //index_project(registry, embedder, qdrant_store, manager, embedder_service, target_path, true);
+        index_project(registry, embedder, qdrant_store, manager, embedder_service, target_path, false);
 
         std::filesystem::path gold_path = "C:/Users/arisu/CLionProjects/semantic_code_research/gold-set.json";
         run_evaluation(gold_path, manager, embedder_service, code_searcher);

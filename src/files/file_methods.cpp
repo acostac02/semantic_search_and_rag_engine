@@ -13,6 +13,29 @@
 #include <iostream>
 #include <string>
 
+namespace {
+
+    bool is_useless_file(const std::filesystem::path &file) {
+    const std::string s = "_" + file.stem().string() + "_";
+
+    if (s.find("_test_") != std::string::npos ||
+        s.find("_tests_") != std::string::npos ||
+        s == "_testutil_" ||
+        s == "_testharness_") {
+        return true;
+    }
+
+    for (const auto &part : file.parent_path()) {
+        if (part == "test" || part == "tests" || part == "benchmarks" ||
+            part == "third_party" || part == "build") {
+            return true;
+        }
+    }
+
+    return false;
+}
+}
+
 /// Check if the project root exist
 void root_exists(const std::filesystem::path &node) {
     if (!std::filesystem::exists(node)) {
@@ -44,7 +67,7 @@ void discover_source_files(
             discover_source_files(child.path(), path_vector, is_supported);
         }
     } else if (fs::is_regular_file(node)) {
-        if (is_supported(node.extension())) {
+        if (is_supported(node.extension()) && !is_useless_file(node)) {
             path_vector.push_back(node);
         }
     }

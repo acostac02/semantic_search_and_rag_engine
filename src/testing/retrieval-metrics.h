@@ -41,6 +41,7 @@ struct Metrics {
     double recall = 0.0;       ///< Found expected chunks / total expected chunks.
     double hit = 0.0;          ///< 1 if at least one expected chunk was found, else 0.
     double mrr = 0.0;          ///< 1 / rank of the best-ranked expected chunk, 0 if none.
+    double ndcg = 0.0;         ///< Normalized Discounted Cumulative Gain 
     std::vector<size_t> ranks; ///< 1-based rank of each expected chunk (same order as
                                ///< GoldItem::expected), 0 if not found in the top k.
 };
@@ -127,6 +128,21 @@ inline Metrics evaluate_one(const GoldItem& g,
     m.recall = g.expected.empty() ? 0.0 : static_cast<double>(found) / g.expected.size();
     m.hit    = found > 0 ? 1.0 : 0.0;
     m.mrr    = best_rank > 0 ? 1.0 / static_cast<double>(best_rank) : 0.0;
+
+    double dcg = 0.0;
+    for (const size_t rank : m.ranks) {
+        if (rank > 0) {
+            dcg += 1.0 / std::log2(static_cast<double>(rank) + 1.0);
+        }
+    }
+
+    double idcg = 0.0;
+    const size_t ideal = std::min(k, g.expected.size());
+    for (size_t r = 1; r <= ideal; ++r) {
+        idcg += 1.0 / std::log2(static_cast<double>(r) + 1.0);
+    }
+
+    m.ndcg = idcg > 0.0 ? dcg / idcg : 0.0;
     return m;
 }
 
@@ -204,6 +220,7 @@ inline void run_evaluation(const std::filesystem::path& gold_path,
             sum[k].recall += m.recall;
             sum[k].hit    += m.hit;
             sum[k].mrr    += m.mrr;
+            sum[k].ndcg   += m.ndcg;
 
             if (k == 5 && m.hit == 0.0) {                  // fail diagnostic
                 std::cout << "\nFAIL@5: " << g.q << "\n";
@@ -228,7 +245,8 @@ inline void run_evaluation(const std::filesystem::path& gold_path,
         std::cout << "k=" << std::setw(2) << k
                   << "  recall=" << std::fixed << std::setprecision(3) << sum[k].recall / n
                   << "  hit="    << sum[k].hit / n
-                  << "  mrr="    << sum[k].mrr / n << "\n";
+                  << "  mrr="    << sum[k].mrr / n
+                  << "  ndcg="   << sum[k].ndcg / n << "\n";
     }
 }
 
