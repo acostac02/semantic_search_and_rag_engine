@@ -11,6 +11,8 @@
 #include "parsing/chunk.h"
 
 #include <vector>
+#include <cstdint>
+#include <string>
 
 struct Qdrant_config {
     std::string host = "127.0.0.1";
@@ -26,6 +28,8 @@ public:
     void upsert(const std::vector<Chunk>& chunks,
                 const std::vector<std::vector<float>>& vectors) override;
     std::vector<SearchResult> search(const std::vector<float> &query_vector, size_t limit) override;
+    std::vector<uint64_t> get_chunk_ids() override;
+    void clear_collection() override;
 
 private:
     Qdrant_config conf_;

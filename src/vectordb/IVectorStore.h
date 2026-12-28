@@ -5,6 +5,7 @@
 #ifndef SEMANTIC_CODE_RESEARCH_IVECTORSTORE_H
 #define SEMANTIC_CODE_RESEARCH_IVECTORSTORE_H
 #include <vector>
+#include <cstdint>
 
 #include "parsing/chunk.h"
 
@@ -21,6 +22,8 @@ public:
     virtual void upsert(const std::vector<Chunk>& chunks,
                         const std::vector<std::vector<float>>& vectors) = 0;
     virtual std::vector<SearchResult> search(const std::vector<float> &query_vector, size_t limit) = 0;
+    virtual std::vector<uint64_t> get_chunk_ids() = 0;
+    virtual void clear_collection() = 0;
 };
 
 

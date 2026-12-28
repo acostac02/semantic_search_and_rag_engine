@@ -6,16 +6,53 @@
 
 #include "embedding/IEmbedder.h"
 #include "parsing/ChunkerRegistry.h"
+#include "parsing/chunk.h"
 #include "vectordb/IVectorStore.h"
 #include "files/file_methods.h"
 
 #include <filesystem>
 #include <iostream>
-
-#include "infrastructure/ScopedService.h"
+#include <unordered_set>
 
 namespace {
-    constexpr uint32_t kMaxBatchItems = 1;
+    constexpr uint32_t kMaxBatchItems = 2;
+
+     /**
+     * Implementation of Fowler–Noll–Vo hash function to build the chunk id (for the qdrant point)
+     * with the three chunk filed:
+     * - file path;
+     * - qualified name;
+     * - content (text).
+     *
+     * For each field to be hashed (file_path, qualified_name, text):
+     * 1. For each byte of data in the field:
+     *    hash = (hash XOR byte) * prime
+     * 2. At the end of the field, process the 0xFF delimiter:
+     *    hash = (hash XOR 0xFF) * prime
+     *
+     * @param c chunk to generate the id.
+     * @return a deterministic uint64_t id.
+     */
+     uint64_t generate_chunk_id(const Chunk &c) {
+        constexpr uint64_t prime = 1099511628211ULL;
+        uint64_t hash = 14695981039346656037ULL;
+
+        auto hash_bytes = [&](const std::string_view sv) {
+            for (const unsigned char ch: sv) {
+                hash ^= ch;
+                hash *= prime;
+            }
+
+            hash ^= 0xFF;
+            hash *= prime;
+        };
+
+        hash_bytes(c.file_path.generic_string());
+        hash_bytes(c.qualified_name);
+        hash_bytes(c.text);
+
+        return hash;
+    }
 }
 
 Indexer::Indexer(
@@ -35,12 +72,8 @@ Indexer::Indexer(
  * to the storage, clear the pending list.
  */
 void Indexer::flush() {
-    if (pending_.empty()) {
-        std::cerr << "Found an empty pending vector during flush" << std::endl;
-        return;
-    }
 
-    std::cout << "Pending size: " << pending_.size() << std::endl;
+    std::cout << "Pending size: " << pending_.size() << "\n" << std::endl;
 
     std::vector<std::string> texts;
     texts.reserve(pending_.size());
@@ -73,7 +106,11 @@ void Indexer::flush() {
  *
  * @param root the project root path
  */
-void Indexer::index_project(const std::filesystem::path &root) {
+void Indexer::index_project(const std::filesystem::path &root, bool clear_collection) {
+    if(clear_collection){
+       vector_store_.clear_collection(); 
+    }
+
     root_exists(root);
 
     std::vector<std::filesystem::path> files;
@@ -82,6 +119,11 @@ void Indexer::index_project(const std::filesystem::path &root) {
         root, files, [&](const std::filesystem::path &ext) {
             return registry_.is_supported(ext);
         });
+
+    const auto existing = vector_store_.get_chunk_ids();
+    std::unordered_set<std::uint64_t> known(existing.begin(), existing.end());
+
+    int total_skipped = 0;
 
     for (const auto &file: files) {
         std::vector<Chunk> chunks;
@@ -108,9 +150,18 @@ void Indexer::index_project(const std::filesystem::path &root) {
             std::cerr << "Skipping " << file << ": " << e.what() << "\n";
         }
 
-        for (auto &ch: chunks) {
-            pending_.push_back(ch);
+        for (auto &ch : chunks) {
+            if (ch.kind == ChunkKind::Declaration) {
+                continue;
+            }
 
+            ch.id = generate_chunk_id(ch);
+            if (!known.insert(ch.id).second) { //skip already inserted chunks by checking the unique id
+                std::cout << "Skipping an already inserted chunk, total skipped: " << ++total_skipped << "\n" << std::endl;
+                continue;   
+            }
+            pending_.push_back(std::move(ch));
+        
             if (pending_.size() == kMaxBatchItems) {
                 flush();
             }

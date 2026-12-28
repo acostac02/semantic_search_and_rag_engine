@@ -7,46 +7,18 @@
 #include <httplib.h>
 #include <nlohmann/json.hpp>
 
+#include <iostream>
+#include <cstdint>
+#include <string>
+#include <vector>
+#include <thread>
+#include <chrono>
+#include <stdexcept>
+#include <utility>
+
 namespace {
     const int max_retry = 3;
     int delay_ms = 200;
-
-    /**
-     * Implementation of Fowler–Noll–Vo hash function to build the chunk id (for the qdrant point)
-     * with the three chunk filed:
-     * - file path;
-     * - qualified name;
-     * - content (text).
-     *
-     * For each field to be hashed (file_path, qualified_name, text):
-     * 1. For each byte of data in the field:
-     *    hash = (hash XOR byte) * prime
-     * 2. At the end of the field, process the 0xFF delimiter:
-     *    hash = (hash XOR 0xFF) * prime
-     *
-     * @param c chunk to generate the id.
-     * @return a deterministic uint64_t id.
-     */
-    uint64_t generate_chunk_id(const Chunk &c) {
-        constexpr uint64_t prime = 1099511628211ULL;
-        uint64_t hash = 14695981039346656037ULL;
-
-        auto hash_bytes = [&](const std::string_view sv) {
-            for (const unsigned char ch: sv) {
-                hash ^= ch;
-                hash *= prime;
-            }
-
-            hash ^= 0xFF;
-            hash *= prime;
-        };
-
-        hash_bytes(c.file_path.generic_string());
-        hash_bytes(c.qualified_name);
-        hash_bytes(c.text);
-
-        return hash;
-    }
 }
 
 QdrantStore::QdrantStore(const Qdrant_config &config) : conf_(config), client_(conf_.host, conf_.port) {
@@ -106,6 +78,75 @@ void QdrantStore::ensure_collection(size_t dim) {
     }
 }
 
+void QdrantStore::clear_collection(){
+    const nlohmann::json body{{"filter", nlohmann::json::object()}};
+
+    auto res = client_.Post(
+        "/collections/" + conf_.collection + "/points/delete?wait=true",
+        body.dump(), "application/json");
+
+    if (!res) {
+        throw std::runtime_error("Qdrant unreachable: " + httplib::to_string(res.error()));
+    }
+    if (res->status != 200) {
+        throw std::runtime_error("Clear failed: " + res->body);
+    }
+}
+
+std::vector<uint64_t> QdrantStore::get_chunk_ids() {
+
+
+    std::vector<uint64_t> ids;
+
+    nlohmann::json body{
+        {"limit", 1000},
+        {"with_payload", false},
+        {"with_vector", false}
+    };
+
+    const std::string path = "/collections/" + conf_.collection + "/points/scroll";
+
+    while (true) {
+        const std::string payload = body.dump();
+        auto res = client_.Post(path, payload, "application/json");
+
+        // retry on network errors, 429 and 5xx
+        for (int i = 1; i < max_retry && (!res || res->status == 429 || res->status >= 500); ++i) {
+            res = client_.Post(path, payload, "application/json");
+        }
+
+        if (!res) {
+            throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
+        }
+
+        if (res->status != 200) {
+            throw std::runtime_error(
+                "Qdrant error (" + std::to_string(res->status) + "): " + res->body
+            );
+        }
+
+        try {
+            const auto response_body = nlohmann::json::parse(res->body);
+            const auto &result = response_body.at("result");
+
+            for (const auto &point : result.at("points")) {
+                ids.push_back(point.at("id").get<uint64_t>());
+            }
+
+            const auto &next = result.at("next_page_offset");
+            if (next.is_null()) {
+                break;
+            }
+            body["offset"] = next;
+
+        } catch (const nlohmann::json::exception &e) {
+            throw std::runtime_error(std::string("Invalid Qdrant response: ") + e.what());
+        }
+    }
+
+    return ids;
+}
+
 
 void QdrantStore::upsert(const std::vector<Chunk> &chunks, const std::vector<std::vector<float> > &vectors) {
     if (chunks.size() != vectors.size()) {
@@ -115,16 +156,16 @@ void QdrantStore::upsert(const std::vector<Chunk> &chunks, const std::vector<std
         throw std::invalid_argument("Chunks vector / embedding vector cannot be empty.");
     }
 
+    std::vector<uint64_t> chunk_ids = get_chunk_ids();
+
     nlohmann::json body;
     body["points"] = nlohmann::json::array();
 
     for (size_t i = 0; i < chunks.size(); ++i) {
         const auto &c = chunks.at(i);
 
-        uint64_t id = generate_chunk_id(c);
-
         body["points"].push_back({
-            {"id", id},
+            {"id", c.id},
             {"vector", vectors[i]},
             {
                 "payload", {
@@ -194,7 +235,7 @@ std::vector<SearchResult> QdrantStore::search(const std::vector<float> &query_ve
         throw std::invalid_argument("Limit must be > 0");
     }
 
-    std::cout << "IN VECTOR STORE SEARCH FN" << std::endl;
+    std::cerr << "Searching in collection: " << conf_.collection << std::endl;
 
     std::vector<SearchResult> out;
     out.reserve(limit);

@@ -72,11 +72,12 @@ explanation backed by the actual source code.
 
 ## Roadmap
 
-- [x] Tree-sitter C++ parser wrapper with RAII memory management
-- [x] Recursive AST visitor for functions, methods, classes, and qualified names
-- [x] Batch embedding generation pipeline
-- [x] Qdrant REST/gRPC client integration for vector & payload upsert
-- [ ] End-to-end RAG CLI / API interface for natural language codebase Q&A
+-  Tree-sitter C++ parser wrapper with RAII memory management;
+-  Recursive AST visitor for functions, declarations, classes, file headers, variables and macro;
+-  Batch embedding generation pipeline, already inserted embeddings are skipped by checking the point id (unique, computed on chunk fields);
+-  Qdrant REST/gRPC client integration for vector & payload upsert, collection existence ensuring and collection points id;
+-  Points retrieval from query and LLM output construction;
+-  IMPLEMENTED: metrics (recall, hits, mrr and ranks) //TO TEST BY BUILDING A GOLD SET
 
 ## PROJECT FOLDERS:
 src/ \

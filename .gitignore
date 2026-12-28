@@ -8,6 +8,8 @@ build/
 gold-set.json
 
 .idea/
+.clangd
+.vscode/
 
 *.o
 *.obj

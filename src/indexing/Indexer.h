@@ -11,8 +11,6 @@
 
 #include <filesystem>
 
-#include "infrastructure/ServiceManager.h"
-
 
 class Indexer {
 public:
@@ -23,7 +21,7 @@ public:
         );
     ~Indexer() = default;
 
-    void index_project(const std::filesystem::path &root);
+    void index_project(const std::filesystem::path &root, bool clear_collection = false);
 
 private:
     IEmbedder &embedder_;

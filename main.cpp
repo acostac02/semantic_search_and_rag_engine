@@ -32,12 +32,13 @@ namespace {
         QdrantStore &qdrant_store,
         ServiceManager &manager,
         const ServiceSpecs &embedder_service,
-        const std::filesystem::path &target_path
+        const std::filesystem::path &target_path,
+        bool clear_collection
         ) {
         {
             Indexer indexer(embedder, registry, qdrant_store);
             ScopedService guard(manager, embedder_service);
-            indexer.index_project(target_path);
+            indexer.index_project(target_path, clear_collection);
         }
     }
 
@@ -85,8 +86,6 @@ int main(int argc, char* argv[]) {
 
         int embedder_dimensions = get_required_env_int("EMBEDDER_DIMENSIONS", env);
 
-        std::cout << embedder_container << std::endl;
-
         ServiceManager manager(services_path);
 
         ServiceSpecs qdrant_service{
@@ -114,15 +113,16 @@ int main(int argc, char* argv[]) {
         };
 
         EmbedderConfig embedder_conf{
-            embedder_host,
-            embedder_port,
-            embedder_model,
+            .host=embedder_host,
+            .port=embedder_port,
+            .model=embedder_model,
+            .timeout_s=300
         };
 
         Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
-            "test_collection"
+            "semantic_code_research_collection"
         };
 
         LlmConfig llm_config{
@@ -150,7 +150,7 @@ int main(int argc, char* argv[]) {
         //INDEX THE PROJECT
         //Build indexer, build the scoped service (manages the automatic compose up and stop of the embedder)
         //and index the project
-        //index_project(registry, embedder, qdrant_store, manager, embedder_service, target_path);
+        //index_project(registry, embedder, qdrant_store, manager, embedder_service, target_path, true);
 
         std::filesystem::path gold_path = "C:/Users/arisu/CLionProjects/semantic_code_research/gold-set.json";
         run_evaluation(gold_path, manager, embedder_service, code_searcher);

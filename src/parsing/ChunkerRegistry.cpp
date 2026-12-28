@@ -3,8 +3,7 @@
 //
 
 #include "ChunkerRegistry.h"
-
-#include "../../cmake-build-debug/_deps/tree-sitter-src/lib/src/atomic.h"
+#include <filesystem>
 
 /**
  * @brief Insert a list of programming languages in the chunker registry map.
