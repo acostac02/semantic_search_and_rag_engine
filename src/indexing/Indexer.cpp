@@ -15,7 +15,7 @@
 #include <unordered_set>
 
 namespace {
-    constexpr uint32_t kMaxBatchItems = 2;
+    constexpr uint32_t kMaxBatchItems = 5;
 
      /**
      * Implementation of Fowler–Noll–Vo hash function to build the chunk id (for the qdrant point)
@@ -120,12 +120,18 @@ void Indexer::index_project(const std::filesystem::path &root, bool clear_collec
             return registry_.is_supported(ext);
         });
 
+
     const auto existing = vector_store_.get_chunk_ids();
     std::unordered_set<std::uint64_t> known(existing.begin(), existing.end());
 
     int total_skipped = 0;
 
+    int iteration = 0;
+    int numfiles = files.size();
+
     for (const auto &file: files) {
+        std::cerr << "FILE ITERATION: "<< ++iteration <<"/"<<numfiles<<std::endl;
+
         std::vector<Chunk> chunks;
 
         try {
@@ -145,12 +151,20 @@ void Indexer::index_project(const std::filesystem::path &root, bool clear_collec
                 continue;
             }
 
-            chunks = c->getChunks(file, content);
+            const auto rel = std::filesystem::relative(file, root); 
+            chunks = c->getChunks(rel, content);
+
         } catch (const std::exception &e) {
             std::cerr << "Skipping " << file << ": " << e.what() << "\n";
         }
 
+        int chunknum = chunks.size();
+        int chunkcnt = 0;
+
         for (auto &ch : chunks) {
+
+            std::cerr << "CHUNK ITERATION: " << ++chunkcnt << "/" << chunknum << std::endl;
+
             if (ch.kind == ChunkKind::Declaration) {
                 continue;
             }
@@ -166,6 +180,8 @@ void Indexer::index_project(const std::filesystem::path &root, bool clear_collec
                 flush();
             }
         }
+
+        std::cout << "\n" << std::endl;
     }
     flush();
 }

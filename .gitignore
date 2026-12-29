@@ -10,6 +10,7 @@ gold-set.json
 .idea/
 .clangd
 .vscode/
+.cache/
 
 *.o
 *.obj

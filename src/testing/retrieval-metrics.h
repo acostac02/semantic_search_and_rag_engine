@@ -4,14 +4,17 @@
 
 #ifndef SEMANTIC_CODE_RESEARCH_TESTING_H
 #define SEMANTIC_CODE_RESEARCH_TESTING_H
+
 #include <cmath>
 #include <string>
 #include <vector>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
+#include <algorithm>
+#include <iostream>
 
 #include "infrastructure/ScopedService.h"
 #include "infrastructure/ServiceManager.h"
-#include "parsing/ChunkerRegistry.h"
 #include "search/CodeSearcher.h"
 #include "vectordb/IVectorStore.h"
 
