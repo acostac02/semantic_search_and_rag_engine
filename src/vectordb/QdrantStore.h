@@ -13,6 +13,8 @@
 #include <vector>
 #include <cstdint>
 #include <string>
+#include <optional>
+#include <nlohmann/json.hpp>
 
 struct Qdrant_config {
     std::string host = "127.0.0.1";
@@ -25,8 +27,14 @@ class QdrantStore final : public IVectorStore {
 public:
     explicit QdrantStore(const Qdrant_config& conf);
     void ensure_collection(size_t dim) override;
+    void ensure_collection_multivector(const std::string &v1_name, const std::string &v2_name, size_t dim) override;
+
     void upsert(const std::vector<Chunk>& chunks,
                 const std::vector<std::vector<float>>& vectors) override;
+
+    virtual void upsert_multivector(const std::vector<Chunk>& chunks,
+                                    const std::vector<NamedVectors>& named_vectors)  override;
+
     std::vector<SearchResult> search(const std::vector<float> &query_vector, size_t limit) override;
     std::vector<uint64_t> get_chunk_ids() override;
     void clear_collection() override;
@@ -34,6 +42,13 @@ public:
 private:
     Qdrant_config conf_;
     httplib::Client client_;
+
+    std::optional<nlohmann::json> get_vectors_config();
+    void create_collection(const nlohmann::json& vectors);
+    static void check_vector(const nlohmann::json& params, size_t dim);
+
+    static nlohmann::json make_point(const Chunk& c, nlohmann::json vector);
+    void put_points(const nlohmann::json& body);
 };
 
 

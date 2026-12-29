@@ -11,13 +11,18 @@
 
 #include <filesystem>
 
+enum class IndexMode{
+    SingleVector,
+    NamedVectors
+};
 
 class Indexer {
 public:
     Indexer(
         IEmbedder &embedder,
         ChunkerRegistry &registry,
-        IVectorStore &vector_store
+        IVectorStore &vector_store,
+        IndexMode &index_mode
         );
     ~Indexer() = default;
 
@@ -27,10 +32,13 @@ private:
     IEmbedder &embedder_;
     ChunkerRegistry &registry_;
     IVectorStore &vector_store_;
+    IndexMode index_mode_;
 
     std::vector<Chunk> pending_;
 
     void flush();
+    void flush_single();
+    void flush_named();
 };
 
 

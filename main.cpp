@@ -26,24 +26,37 @@
 extern "C" const TSLanguage *tree_sitter_cpp();
 
 namespace {
-    void index_project(
-        ChunkerRegistry &registry,
-        QwenEmbedder &embedder,
-        QdrantStore &qdrant_store,
-        ServiceManager &manager,
-        const ServiceSpecs &embedder_service,
-        const std::filesystem::path &target_path,
-        bool clear_collection
-        ) {
-        {
-            Indexer indexer(embedder, registry, qdrant_store);
-            ScopedService guard(manager, embedder_service);
-            indexer.index_project(target_path, clear_collection);
+    void evaluate(std::filesystem::path gold_path,
+             ServiceManager &manager,
+             ServiceSpecs &embedder_specs,
+
+             IEmbedder &embedder,
+
+             const std::string &qdrant_host,
+             int qdrant_port,
+
+             const std::vector<std::string> &collection_names,
+
+             const std::string &embedder_host,
+             int embedder_port
+            ) {
+
+        for(const auto &c : collection_names){
+
+            Qdrant_config qdrant_conf{
+            qdrant_host,
+            qdrant_port,
+            c,
+            };
+
+            QdrantStore qdrant_store(qdrant_conf);
+            CodeSearcher code_searcher(embedder, qdrant_store); //
+
+            std::cout << "EVAULATION FOR COLLECTION: " << c << std::endl;
+            run_evaluation(gold_path, manager, embedder_specs, code_searcher);
         }
     }
-
-} // namespace
-
+}
 
 int main(int argc, char* argv[]) {
 
@@ -79,6 +92,8 @@ int main(int argc, char* argv[]) {
 
         std::string embedder_model = get_required_env_str("EMBEDDER_MODEL", env);
         std::string llm_model = get_required_env_str("LLM_MODEL", env);
+
+        std::string gold_path = get_required_env_str("GOLD_PATH", env);
 
         int qdrant_port = get_required_env_int("QDRANT_PORT", env);
         int embedder_port = get_required_env_int("EMBEDDER_PORT", env);
@@ -122,7 +137,7 @@ int main(int argc, char* argv[]) {
         Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
-            "test"
+            "qname_text_collection_sv",
         };
 
         LlmConfig llm_config{
@@ -144,15 +159,20 @@ int main(int argc, char* argv[]) {
         QdrantStore qdrant_store(qdrant_conf);
         CodeSearcher code_searcher(embedder, qdrant_store);
 
-        qdrant_store.ensure_collection(embedder_dimensions); //here
+        qdrant_store.ensure_collection(embedder_dimensions);
 
 
         //INDEX THE PROJECT
         //Build indexer, build the scoped service (manages the automatic compose up and stop of the embedder)
         //and index the project
-        index_project(registry, embedder, qdrant_store, manager, embedder_service, target_path, true);
+        {
+            auto index_mode = IndexMode::SingleVector;
+            Indexer indexer(embedder, registry, qdrant_store, index_mode);
+            ScopedService guard(manager, embedder_service);
+            indexer.index_project(target_path, false);
+        }
 
-        std::filesystem::path gold_path = "C:\\Users\\arisu\\OneDrive\\Desktop\\progetti\\semantic_code_research\\gold-set.json";
+        std::cout << "EVAULATION: single vector, path+qualified_name+text" << std::endl;
         run_evaluation(gold_path, manager, embedder_service, code_searcher);
 
         //EXAMPLE OF SEARCH

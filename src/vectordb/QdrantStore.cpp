@@ -27,54 +27,130 @@ QdrantStore::QdrantStore(const Qdrant_config &config) : conf_(config), client_(c
     client_.set_write_timeout(conf_.timeout_s, 0);
 }
 
-/**
- * @brief Ensure if a collection exists, create if not.
- * Check that the specified collection name, if exists, have the correct embedding dimension
- * and the correct distance type.
- * The existence is verified by checking if the response is 404, the collection is created
- * with the parameters specified in the class configuration.
- * @param dim
- */
-void QdrantStore::ensure_collection(size_t dim) {
-    const std::string path = "/collections/" + conf_.collection;
-    auto res = client_.Get(path);
+/// pvt, get the vectors configuration from the collection, if it exists. Return nullopt if the collection does not exist.
+std::optional<nlohmann::json> QdrantStore::get_vectors_config() {
+    auto res = client_.Get("/collections/" + conf_.collection);
 
     if (!res) {
         throw std::runtime_error("Qdrant unreachable: " + httplib::to_string(res.error()));
     }
-
     if (res->status == 404) {
-        //not found, create the collection
-
-        nlohmann::json body = {{"vectors", {{"size", dim}, {"distance", "Cosine"}}}};
-        auto r = client_.Put(path, body.dump(), "application/json");
-
-        if (!r || r->status != 200) {
-            throw std::runtime_error("Cannot create collection: " + (r ? r->body : httplib::to_string(r.error())));
-        }
-        return;
+        return std::nullopt;
     }
-
     if (res->status != 200) {
         throw std::runtime_error("Qdrant HTTP status: " + std::to_string(res->status) + ": " + res->body);
     }
 
-    const auto j = nlohmann::json::parse(res->body);
-    const auto &vectors = j.at("result").at("config").at("params").at("vectors");
-    const auto &distance = vectors.at("distance");
+    return nlohmann::json::parse(res->body).at("result").at("config").at("params").at("vectors");
+}
 
-    if (!vectors.contains("size"))
-        throw std::runtime_error("Collection uses named vectors, unsupported by this code");
+/// pvt, create a collection with the specified vectors configuration. Throws if the creation fails.
+void QdrantStore::create_collection(const nlohmann::json &vectors) {
+    const nlohmann::json body = {{"vectors", vectors}};
+    auto r = client_.Put("/collections/" + conf_.collection, body.dump(), "application/json");
 
-    const size_t existing = vectors.at("size").get<size_t>();
+    if (!r || r->status != 200) {
+        throw std::runtime_error("Cannot create collection: " + (r ? r->body : httplib::to_string(r.error())));
+    }
+}
+
+/// pvt, check that the specified vectors configuration matches the expected dimension and distance type. Throws if they do not match.
+void QdrantStore::check_vector(const nlohmann::json &params, size_t dim) {
+    const auto existing = params.at("size").get<size_t>();
     if (existing != dim) {
         throw std::runtime_error("Collection has dim " + std::to_string(existing) +
                                  " but embedder produces " + std::to_string(dim));
     }
 
-    if (distance.get<std::string>() != "Cosine") {
-        throw std::runtime_error("Collection uses distance " + distance.get<std::string>() +
-                                 ", expected Cosine");
+    const auto distance = params.at("distance").get<std::string>();
+    if (distance != "Cosine") {
+        throw std::runtime_error("Collection uses distance " + distance + ", expected Cosine");
+    }
+}
+
+/// pvt, make a point JSON object from a Chunk and its vector. The vector can be either a single vector or a named vector object.
+nlohmann::json QdrantStore::make_point(const Chunk &c, nlohmann::json vector) {
+    return {
+        {"id", c.id},
+        {"vector", std::move(vector)},
+        {"payload", {
+            {"file_path", c.file_path.generic_string()},
+            {"kind", std::string(to_string(c.kind))},
+            {"name", c.name},
+            {"qualified_name", c.qualified_name},
+            {"start_byte", c.start_byte},
+            {"end_byte", c.end_byte},
+            {"start_line", c.start_line},
+            {"end_line", c.end_line},
+            {"text", c.text}
+        }}
+    };
+}
+
+/// pvt, put points into the collection. Throws if the operation fails.
+void QdrantStore::put_points(const nlohmann::json &body) {
+    const std::string payload = body.dump();
+    const std::string path = "/collections/" + conf_.collection + "/points?wait=true";
+    auto delay = delay_ms;   // copia locale
+
+    for (int i = 1; i <= max_retry; ++i) {
+        auto res = client_.Put(path, payload, "application/json");
+
+        if (res && res->status == 200) {
+            return;
+        }
+        if (res && res->status >= 400 && res->status < 500 && res->status != 429) {
+            throw std::runtime_error("Qdrant client error (" + std::to_string(res->status) + "): " + res->body);
+        }
+        if (i == max_retry) {
+            if (!res) {
+                throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
+            }
+            throw std::runtime_error("Qdrant server error (" + std::to_string(res->status) + "): " + res->body);
+        }
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(delay));
+        delay *= 2;
+    }
+}
+
+/**
+ * @brief Ensure that the collection specified in the object configuration exists and has the expected vector dimension.
+ * @param dim expected dimension of the vector
+ */
+void QdrantStore::ensure_collection(size_t dim) {
+    const auto vectors = get_vectors_config();
+
+    if (!vectors) {
+        create_collection({{"size", dim}, {"distance", "Cosine"}});
+        return;
+    }
+    if (!vectors->contains("size")) {
+        throw std::runtime_error("Collection uses named vectors, expected a single vector");
+    }
+    check_vector(*vectors, dim);
+}
+
+/**
+ * @brief Ensure that the multivector collection specified in the object configuration exists and has the expected vector dimension.
+ * @param v1_name first vector name
+ * @param v2_name second vector name
+ * @param dim expected dimension of each vector
+ */
+void QdrantStore::ensure_collection_multivector(const std::string &v1_name,
+                                                const std::string &v2_name, size_t dim) {
+    const auto vectors = get_vectors_config();
+
+    if (!vectors) {
+        const nlohmann::json params = {{"size", dim}, {"distance", "Cosine"}};
+        create_collection({{v1_name, params}, {v2_name, params}});
+        return;
+    }
+    for (const auto &name : {v1_name, v2_name}) {
+        if (!vectors->contains(name)) {
+            throw std::runtime_error("Collection is missing the named vector: " + name);
+        }
+        check_vector(vectors->at(name), dim);
     }
 }
 
@@ -94,8 +170,6 @@ void QdrantStore::clear_collection(){
 }
 
 std::vector<uint64_t> QdrantStore::get_chunk_ids() {
-
-
     std::vector<uint64_t> ids;
 
     nlohmann::json body{
@@ -147,70 +221,38 @@ std::vector<uint64_t> QdrantStore::get_chunk_ids() {
     return ids;
 }
 
-
-void QdrantStore::upsert(const std::vector<Chunk> &chunks, const std::vector<std::vector<float> > &vectors) {
+/// Upsert into a single vector collection.
+void QdrantStore::upsert(const std::vector<Chunk> &chunks, const std::vector<std::vector<float>> &vectors) {
     if (chunks.size() != vectors.size()) {
-        throw std::invalid_argument("Chunks vector dimension != embedding vector dimension.");
+        throw std::invalid_argument("Chunks and embedding vectors have different sizes.");
     }
-    if (chunks.empty() || vectors.empty()) {
-        throw std::invalid_argument("Chunks vector / embedding vector cannot be empty.");
+    if (chunks.empty()) {
+        throw std::invalid_argument("Chunks vector cannot be empty.");
     }
 
-    std::vector<uint64_t> chunk_ids = get_chunk_ids();
-
-    nlohmann::json body;
-    body["points"] = nlohmann::json::array();
-
+    nlohmann::json body{{"points", nlohmann::json::array()}};
     for (size_t i = 0; i < chunks.size(); ++i) {
-        const auto &c = chunks.at(i);
+        body["points"].push_back(make_point(chunks[i], vectors[i]));
+    }
+    put_points(body);
+}
 
-        body["points"].push_back({
-            {"id", c.id},
-            {"vector", vectors[i]},
-            {
-                "payload", {
-                    {"file_path", c.file_path.generic_string()},
-                    {"kind", std::string(to_string(c.kind))},
-                    {"name", c.name},
-                    {"qualified_name", c.qualified_name},
-                    {"start_byte", c.start_byte},
-                    {"end_byte", c.end_byte},
-                    {"start_line", c.start_line},
-                    {"end_line", c.end_line},
-                    {"text", c.text}
-                }
-            }
-        });
+/// Upsert into a named vectors collection.
+/// Each NamedVectors contains two vectors, nv1 and nv2.
+void QdrantStore::upsert_multivector(const std::vector<Chunk> &chunks, const std::vector<NamedVectors> &named_vectors) {
+    if (chunks.size() != named_vectors.size()) {
+        throw std::invalid_argument("Chunks and named vectors have different sizes.");
+    }
+    if (chunks.empty()) {
+        throw std::invalid_argument("Chunks vector cannot be empty.");
     }
 
-    const std::string json_payload = body.dump();
-
-    const std::string path = "/collections/" + conf_.collection + "/points?wait=true";
-
-    for (int i = 1; i <= max_retry; ++i) {
-        auto res = client_.Put(path, json_payload, "application/json");
-
-        if (res && res->status == 200) {
-            return;
-        }
-
-        //client error
-        if (res && res->status >= 400 && res->status < 500 && res->status != 429) {
-            throw std::runtime_error(
-                "Qdrant client error (" + std::to_string(res->status) + "): " + res->body
-            );
-        }
-
-        if (i == max_retry) {
-            if (!res) {
-                throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
-            }
-            throw std::runtime_error("Qdrant server error (" + std::to_string(res->status) + "): " + res->body);
-        }
-
-        std::this_thread::sleep_for(std::chrono::milliseconds(delay_ms));
-        delay_ms *= 2;
+    nlohmann::json body{{"points", nlohmann::json::array()}};
+    for (size_t i = 0; i < chunks.size(); ++i) {
+        const auto &v = named_vectors[i];
+        body["points"].push_back(make_point(chunks[i], {{"nv1", v.nv1}, {"nv2", v.nv2}}));
     }
+    put_points(body);
 }
 
 /**

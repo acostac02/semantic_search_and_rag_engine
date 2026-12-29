@@ -58,11 +58,13 @@ namespace {
 Indexer::Indexer(
     IEmbedder &embedder,
     ChunkerRegistry &registry,
-    IVectorStore &vector_store
-
+    IVectorStore &vector_store,
+    IndexMode &index_mode
 ) : embedder_(embedder),
     registry_(registry),
-    vector_store_(vector_store){}
+    vector_store_(vector_store),
+    index_mode_(index_mode)
+    {}
 
 /**
  * @brief Flushes the pending chunk by calling the embedder model and the storage.
@@ -75,11 +77,23 @@ void Indexer::flush() {
 
     std::cout << "Pending size: " << pending_.size() << "\n" << std::endl;
 
+    if (pending_.empty()) return;
+
+        if (index_mode_ == IndexMode::SingleVector) {
+            flush_single();   
+        } else if (index_mode_ == IndexMode::NamedVectors) {
+            flush_named();   
+        }
+        pending_.clear();
+}
+
+/// pvt, flushes the pending chunk into a single vector collection. 
+void Indexer::flush_single(){
     std::vector<std::string> texts;
     texts.reserve(pending_.size());
 
     for (auto &c: pending_) {
-        texts.push_back(c.file_path.generic_string() + "\n" + c.qualified_name + "\n" + c.text);
+        texts.push_back(c.qualified_name + "\n" + c.text);
     }
 
     const auto vectors = embedder_.embed_documents(texts);
@@ -91,6 +105,36 @@ void Indexer::flush() {
 
     vector_store_.upsert(pending_, vectors);
     pending_.clear();
+}
+
+/// pvt, flushes the pending chunk into a named vectors collection. 
+void Indexer::flush_named() {
+    std::vector<std::string> nv1_texts;
+    nv1_texts.reserve(pending_.size());
+
+    std::vector<std::string> nv2_texts;
+    nv2_texts.reserve(pending_.size());
+
+    for (const auto &c : pending_) {
+        nv1_texts.push_back(c.qualified_name);
+        nv2_texts.push_back(c.text);
+    }
+
+    auto nv1_vectors = embedder_.embed_documents(nv1_texts);
+    auto nv2_vectors = embedder_.embed_documents(nv2_texts);
+
+    if (nv1_vectors.size() != pending_.size() || nv2_vectors.size() != pending_.size()) {
+        throw std::runtime_error("Embedder returned a wrong number of vectors.");
+    }
+
+    std::vector<NamedVectors> named_vectors;
+    named_vectors.reserve(pending_.size());
+
+    for (size_t i = 0; i < pending_.size(); ++i) {
+        named_vectors.push_back({std::move(nv1_vectors[i]), std::move(nv2_vectors[i])});
+    }
+
+    vector_store_.upsert_multivector(pending_, named_vectors);
 }
 
 /**
@@ -151,7 +195,7 @@ void Indexer::index_project(const std::filesystem::path &root, bool clear_collec
                 continue;
             }
 
-            const auto rel = std::filesystem::relative(file, root); 
+            const auto rel = std::filesystem::relative(file, root);
             chunks = c->getChunks(rel, content);
 
         } catch (const std::exception &e) {
