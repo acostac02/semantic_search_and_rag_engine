@@ -51,6 +51,7 @@ namespace {
 
             std::cout << "EVAULATION FOR COLLECTION: " << c << std::endl;
             run_evaluation(gold_path, manager, embedder_specs, code_searcher);
+            std::cout <<"\n"<<std::endl;
         }
     }
 }
@@ -134,7 +135,7 @@ int main(int argc, char* argv[]) {
         Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
-            "qname_text_collection_sv",
+            "path_qname_text_collection_sv",
         };
 
         LlmConfig llm_config{
@@ -170,10 +171,8 @@ int main(int argc, char* argv[]) {
         }
         
 
-        //std::vector<std::string> collection_names = {"test"};
-        
+        //std::vector<std::string> collection_names = {"path_qname_test_collection_sv","qname_text_collection_sv"};
         //evaluate(gold_path, manager, embedder_service, embedder, qdrant_host, qdrant_port, collection_names);
-        //run_evaluation(gold_path, manager, embedder_service, code_searcher);
 
         //EXAMPLE OF SEARCH
         /*

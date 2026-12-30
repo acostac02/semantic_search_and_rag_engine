@@ -53,6 +53,11 @@ namespace {
 
         return hash;
     }
+
+    std::string to_utf8(const std::filesystem::path &p) {
+    const std::u8string u8 = p.generic_u8string();   
+    return {u8.begin(), u8.end()};
+}
 }
 
 Indexer::Indexer(
@@ -93,7 +98,7 @@ void Indexer::flush_single(){
     texts.reserve(pending_.size());
 
     for (auto &c: pending_) {
-        texts.push_back(c.qualified_name + "\n" + c.text);
+        texts.push_back(to_utf8(c.file_path) + "\n" + c.qualified_name + "\n" + c.text); //
     }
 
     const auto vectors = embedder_.embed_documents(texts);
@@ -115,7 +120,7 @@ void Indexer::flush_named() {
     std::vector<std::string> nv2_texts;
     nv2_texts.reserve(pending_.size());
 
-    for (const auto &c : pending_) {
+    for (const auto &c : pending_) { //
         nv1_texts.push_back(c.qualified_name);
         nv2_texts.push_back(c.text);
     }
