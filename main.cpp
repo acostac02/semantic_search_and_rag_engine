@@ -35,11 +35,8 @@ namespace {
              const std::string &qdrant_host,
              int qdrant_port,
 
-             const std::vector<std::string> &collection_names,
-
-             const std::string &embedder_host,
-             int embedder_port
-            ) {
+             const std::vector<std::string> &collection_names
+            ){
 
         for(const auto &c : collection_names){
 
@@ -66,8 +63,8 @@ int main(int argc, char* argv[]) {
 #ifdef WIN_32
         SetConsoleOutputCP(CP_UTF8)
 #endif
-
-        auto env = load_env("C:\\Users\\arisu\\OneDrive\\Desktop\\progetti\\semantic_code_research\\.env");
+        const auto env_path = std::filesystem::path("../.env");
+        auto env = load_env(env_path);
 
         std::filesystem::path target_path;
 
@@ -161,21 +158,25 @@ int main(int argc, char* argv[]) {
 
         qdrant_store.ensure_collection(embedder_dimensions);
 
-
         //INDEX THE PROJECT
         //Build indexer, build the scoped service (manages the automatic compose up and stop of the embedder)
         //and index the project
+        
         {
             auto index_mode = IndexMode::SingleVector;
             Indexer indexer(embedder, registry, qdrant_store, index_mode);
             ScopedService guard(manager, embedder_service);
-            indexer.index_project(target_path, false);
+            indexer.index_project(target_path, true);
         }
+        
 
-        std::cout << "EVAULATION: single vector, path+qualified_name+text" << std::endl;
-        run_evaluation(gold_path, manager, embedder_service, code_searcher);
+        //std::vector<std::string> collection_names = {"test"};
+        
+        //evaluate(gold_path, manager, embedder_service, embedder, qdrant_host, qdrant_port, collection_names);
+        //run_evaluation(gold_path, manager, embedder_service, code_searcher);
 
         //EXAMPLE OF SEARCH
+        /*
         const std::string query = "Where user login is managed?";
         std::vector<SearchResult> results;
 
@@ -197,6 +198,7 @@ int main(int argc, char* argv[]) {
             const std::string answer = llm.generate(std::string(kSystemPrompt), user);
             std::cout << answer << "\n";
         }
+            */
 
     } catch (const std::exception &e) {
         std::cerr << "An error occurred in main function: " << e.what() << "\n";

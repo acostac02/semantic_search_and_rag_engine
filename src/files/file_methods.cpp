@@ -26,11 +26,16 @@ namespace {
     }
 
     for (const auto &part : file.parent_path()) {
-        if (part == "test" || part == "tests" || part == "benchmarks" ||
-            part == "third_party" || part == "build") {
-            return true;
-        }
+    const std::string dir = part.string();
+
+    if (dir == "test" || dir == "tests" || dir == "benchmarks" ||
+        dir == "third_party" || dir == "CMakeFiles" || dir == "_deps" ||
+        dir == "out" || dir.starts_with("build") ||
+        dir.starts_with("cmake-build-") ||
+        (dir.size() > 1 && dir[0] == '.' && dir != "..")) {
+        return true;
     }
+}
 
     return false;
 }

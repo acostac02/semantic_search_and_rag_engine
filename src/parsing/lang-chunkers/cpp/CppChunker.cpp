@@ -8,6 +8,9 @@
 #include <vector>
 #include <algorithm>
 #include <optional>
+#include <regex>
+#include <algorithm>
+#include <iostream>
 
 #include "../../chunk.h"
 #include "../../ts_wrapper.h"
@@ -556,6 +559,23 @@ namespace {
             visit(ts_node_named_child(node, i), content, path, chunks, next_scope);
         }
     }
+
+    // Replaces preprocessor conditionals with whitespace so the parser sees a single, valid translation unit.
+    // Chars are replaced with spaces to preserve line numbers and byte offsets for the chunks.
+    std::string blank_conditionals(std::string s) {
+    static const std::regex re(R"(^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b)");
+
+    for (size_t start = 0; start < s.size(); ) {
+        size_t end = s.find('\n', start);
+        if (end == std::string::npos) end = s.size();
+
+        if (std::regex_search(s.begin() + start, s.begin() + end, re)) {
+            std::fill(s.begin() + start, s.begin() + end, ' ');
+        }
+        start = end + 1;
+    }
+    return s;
+}
 }
 
 CppChunker::CppChunker(const TSLanguage *language)
@@ -576,6 +596,12 @@ std::vector<Chunk> CppChunker::getChunks(const std::filesystem::path &path, cons
     std::vector<Chunk> chunks;
 
     TreePtr tree = get_tree(parser_.get(), content);
+
+    if (ts_node_has_error(ts_tree_root_node(tree.get()))) {
+        std::cerr << "[PARSER] fallback for " << path << "\n";
+        tree = get_tree(parser_.get(), blank_conditionals(content));
+    }
+
     TSNode root = ts_tree_root_node(tree.get());
     visit(root, content, path, chunks);
 

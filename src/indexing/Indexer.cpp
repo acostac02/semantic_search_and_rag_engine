@@ -15,7 +15,7 @@
 #include <unordered_set>
 
 namespace {
-    constexpr uint32_t kMaxBatchItems = 5;
+    constexpr uint32_t kMaxBatchItems = 2;
 
      /**
      * Implementation of Fowler–Noll–Vo hash function to build the chunk id (for the qdrant point)

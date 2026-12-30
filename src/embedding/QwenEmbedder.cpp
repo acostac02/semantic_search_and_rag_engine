@@ -47,9 +47,6 @@ std::vector<std::vector<float>> QwenEmbedder::embed_documents(const std::vector<
                       << httplib::to_string(res.error())
                       << std::endl;
         } else {
-            std::cerr << "[EMBEDDER] HTTP: "
-                      << res->status << std::endl;
-
             if (res->status != 200) {
                 std::cerr << "[EMBEDDER] Body: "
                           << res->body << std::endl;
