@@ -1,0 +1,576 @@
+{
+  "collection": "qname_text_collection_sv",
+  "evaluation": {
+    "metrics": {
+      "1": {
+        "hit": 0.7083333333333334,
+        "mrr": 0.7083333333333334,
+        "ndcg": 0.7083333333333334,
+        "recall": 0.6666666666666666
+      },
+      "10": {
+        "hit": 1.0,
+        "mrr": 0.826388888888889,
+        "ndcg": 0.8643449357254743,
+        "recall": 1.0
+      },
+      "3": {
+        "hit": 0.9166666666666666,
+        "mrr": 0.8125,
+        "ndcg": 0.8236581650259479,
+        "recall": 0.8958333333333334
+      },
+      "5": {
+        "hit": 0.9166666666666666,
+        "mrr": 0.8125,
+        "ndcg": 0.8346610034664724,
+        "recall": 0.9166666666666666
+      }
+    },
+    "total_queries": 24
+  },
+  "fails_at_5": [
+    {
+      "expected": [
+        {
+          "kind": "function",
+          "name": "leveldb::DBImpl::MaybeScheduleCompaction"
+        }
+      ],
+      "got": [
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::DBImpl::BackgroundCall",
+          "rank": 1,
+          "score": 0.5856645107269287
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::DBImpl::BGWork",
+          "rank": 2,
+          "score": 0.5847173929214478
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::PosixEnv::Schedule",
+          "rank": 3,
+          "score": 0.5686448216438293
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::WindowsEnv::Schedule",
+          "rank": 4,
+          "score": 0.5652084350585938
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::PosixEnv::BackgroundThreadMain",
+          "rank": 5,
+          "score": 0.5646860599517822
+        }
+      ],
+      "query": "When does the engine decide to start background work?"
+    },
+    {
+      "expected": [
+        {
+          "kind": "function",
+          "name": "leveldb::LRUCache::Insert"
+        }
+      ],
+      "got": [
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::LRUCache::LRUCache",
+          "rank": 1,
+          "score": 0.6891955137252808
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::LRUCache::Prune",
+          "rank": 2,
+          "score": 0.6705927848815918
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb::LRUCache::SetCapacity",
+          "rank": 3,
+          "score": 0.6642032861709595
+        },
+        {
+          "kind": "function",
+          "qualified_name": "leveldb_cache_create_lru",
+          "rank": 4,
+          "score": 0.6623523235321045
+        },
+        {
+          "kind": "class",
+          "qualified_name": "leveldb::LRUCache",
+          "rank": 5,
+          "score": 0.6617598533630371
+        }
+      ],
+      "query": "How is the least recently used entry evicted when the cache is full?"
+    }
+  ],
+  "queries": [
+    {
+      "expected": [
+        "leveldb::DBImpl::NewDB"
+      ],
+      "query": "Where is a brand new database initialized with its first manifest?",
+      "retrieved": [
+        "leveldb::DBImpl::NewDB",
+        "leveldb::VersionSet::ReuseManifest",
+        "leveldb::PosixWritableFile::SyncDirIfManifest",
+        "leveldb::SetCurrentFile",
+        "leveldb::DBImpl::Recover",
+        "leveldb::DB::Open",
+        "leveldb::Repairer::WriteDescriptor",
+        "leveldb::PosixWritableFile::IsManifest",
+        "leveldb::VersionSet::VersionSet",
+        "leveldb::DescriptorFileName"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::RemoveObsoleteFiles"
+      ],
+      "query": "How are files that are no longer needed deleted from disk?",
+      "retrieved": [
+        "leveldb::DBImpl::RemoveObsoleteFiles",
+        "leveldb::FileState::Unref",
+        "leveldb::VersionEdit::RemoveFile",
+        "leveldb::Compaction::AddInputDeletions",
+        "leveldb::DeleteEntry",
+        "leveldb::FileState::~FileState",
+        "leveldb::DBImpl::CleanupCompaction",
+        "leveldb::Version::~Version",
+        "leveldb::InMemoryEnv::RemoveFile",
+        "leveldb::Env::DeleteFile"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::RecoverLogFile"
+      ],
+      "query": "How is data that was not yet flushed restored after a crash by replaying a log?",
+      "retrieved": [
+        "leveldb::DBImpl::RecoverLogFile",
+        "leveldb::DBImpl::Recover",
+        "leveldb::VersionSet::Recover",
+        "leveldb::VersionSet::WriteSnapshot",
+        "leveldb::VersionSet::LogAndApply",
+        "leveldb::Repairer::ConvertLogToTable",
+        "leveldb::log::Reader::ReadRecord",
+        "leveldb::log::Writer::AddRecord",
+        "leveldb::DumpLog",
+        "leveldb::PrintLogContents"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::CompactMemTable",
+        "leveldb::DBImpl::WriteLevel0Table"
+      ],
+      "query": "How is the in-memory write buffer persisted as an on-disk table?",
+      "retrieved": [
+        "leveldb::DBImpl::WriteLevel0Table",
+        "leveldb::TableBuilder::Flush",
+        "leveldb::PosixWritableFile::FlushBuffer",
+        "leveldb::DBImpl::CompactMemTable",
+        "leveldb::WindowsWritableFile::FlushBuffer",
+        "leveldb::DBImpl::Write",
+        "leveldb::DBImpl::TEST_CompactMemTable",
+        "leveldb::PosixWritableFile::Flush",
+        "leveldb::Repairer::WriteDescriptor",
+        "leveldb::WriteBatchInternal::InsertInto"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::MaybeScheduleCompaction"
+      ],
+      "query": "When does the engine decide to start background work?",
+      "retrieved": [
+        "leveldb::DBImpl::BackgroundCall",
+        "leveldb::DBImpl::BGWork",
+        "leveldb::PosixEnv::Schedule",
+        "leveldb::WindowsEnv::Schedule",
+        "leveldb::PosixEnv::BackgroundThreadMain",
+        "leveldb::DBImpl::MaybeScheduleCompaction",
+        "leveldb::WindowsEnv::BackgroundThreadMain",
+        "leveldb::PosixEnv::BackgroundWorkItem",
+        "leveldb::DBImpl::RecordBackgroundError",
+        "leveldb::WindowsEnv::BackgroundWorkItem"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::Get",
+        "leveldb::Version::Get"
+      ],
+      "query": "In what order are the memory buffers and disk files searched when reading a key?",
+      "retrieved": [
+        "leveldb::DBImpl::Get",
+        "leveldb::Version::Get",
+        "leveldb::Version::RecordReadSample",
+        "leveldb_readoptions_set_fill_cache",
+        "leveldb::FindFile",
+        "leveldb::LookupKey::memtable_key",
+        "leveldb::MemTable::Get",
+        "leveldb::DBImpl::RecordReadSample",
+        "leveldb::LookupKey",
+        "leveldb::TableCache::Get"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::BuildBatchGroup"
+      ],
+      "query": "How are concurrent writers merged into a single larger update?",
+      "retrieved": [
+        "leveldb::DBImpl::Write",
+        "leveldb::DBImpl::BuildBatchGroup",
+        "leveldb::DBImpl::Writer",
+        "leveldb::DBImpl::Writer::Writer",
+        "leveldb::WriteBatchInternal::Append",
+        "leveldb::VersionSet::LogAndApply",
+        "leveldb::log::Writer",
+        "leveldb_writebatch_append",
+        "leveldb::log::Writer::Writer",
+        "leveldb::WriteBatchInternal::InsertInto"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::DBImpl::MakeRoomForWrite"
+      ],
+      "query": "What makes incoming writes slow down or stall when too many files pile up?",
+      "retrieved": [
+        "leveldb::config::kL0_SlowdownWritesTrigger",
+        "leveldb::DBImpl::MakeRoomForWrite",
+        "leveldb::PosixWritableFile::WriteUnbuffered",
+        "leveldb::WindowsWritableFile::FlushBuffer",
+        "leveldb::PosixWritableFile::FlushBuffer",
+        "leveldb::PosixWritableFile",
+        "leveldb::WindowsWritableFile::WriteUnbuffered",
+        "leveldb::WindowsWritableFile::Append",
+        "leveldb::config::kL0_StopWritesTrigger",
+        "leveldb::DBImpl::Write"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::VersionSet::Finalize"
+      ],
+      "query": "How are level sizes compared to decide which one most urgently needs merging?",
+      "retrieved": [
+        "leveldb::VersionSet::Finalize",
+        "leveldb::MaxBytesForLevel",
+        "leveldb::MaxFileSizeForLevel",
+        "leveldb::VersionSet::MaxNextLevelOverlappingBytes",
+        "leveldb::DBImpl::TEST_MaxNextLevelOverlappingBytes",
+        "leveldb::MaxGrandParentOverlapBytes",
+        "leveldb::Version::PickLevelForMemTableOutput",
+        "leveldb::VersionSet::Builder::BySmallestKey::operator()",
+        "leveldb::VersionSet::PickCompaction",
+        "leveldb::NewestFirst"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::VersionSet::PickCompaction"
+      ],
+      "query": "How are the input files for the next merge chosen?",
+      "retrieved": [
+        "leveldb::AddBoundaryInputs",
+        "leveldb::VersionSet::PickCompaction",
+        "leveldb::VersionSet::SetupOtherInputs",
+        "leveldb::VersionSet::MakeInputIterator",
+        "leveldb::Compaction::num_input_files",
+        "leveldb::VersionSet::Builder::BySmallestKey::operator()",
+        "leveldb::Version::GetOverlappingInputs",
+        "leveldb::VersionSet::GetRange2",
+        "leveldb::VersionSet::Finalize",
+        "leveldb::Compaction::input"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::VersionSet::LogAndApply"
+      ],
+      "query": "How is a change to the set of live files recorded in the manifest and installed?",
+      "retrieved": [
+        "leveldb::SetCurrentFile",
+        "leveldb::VersionSet::LogAndApply",
+        "leveldb::VersionSet::AddLiveFiles",
+        "leveldb::VersionSet::Builder::Apply",
+        "leveldb::VersionSet::ReuseManifest",
+        "leveldb::VersionEdit::AddFile",
+        "leveldb::Repairer::WriteDescriptor",
+        "leveldb::PosixWritableFile::SyncDirIfManifest",
+        "leveldb::VersionSet::Builder::MaybeAddFile",
+        "leveldb::DBImpl::InstallCompactionResults"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::Compaction::IsTrivialMove"
+      ],
+      "query": "When can a file be moved to the next level without rewriting it?",
+      "retrieved": [
+        "leveldb::Compaction::IsTrivialMove",
+        "leveldb::Version::UpdateStats",
+        "leveldb::VersionSet::Builder::MaybeAddFile",
+        "leveldb::Compaction::ShouldStopBefore",
+        "leveldb::MaxFileSizeForLevel",
+        "leveldb::AfterFile",
+        "leveldb::VersionSet::ReuseFileNumber",
+        "leveldb::Compaction::IsBaseLevelForKey",
+        "leveldb::VersionSet::Finalize",
+        "leveldb::BeforeFile"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::Version::PickLevelForMemTableOutput"
+      ],
+      "query": "How is it decided which level a freshly flushed table should go to?",
+      "retrieved": [
+        "leveldb::Version::PickLevelForMemTableOutput",
+        "leveldb::DBImpl::WriteLevel0Table",
+        "leveldb::VersionSet::Finalize",
+        "leveldb::TableBuilder::Flush",
+        "leveldb::MaxFileSizeForLevel",
+        "leveldb::MaxBytesForLevel",
+        "leveldb::DBImpl::MakeRoomForWrite",
+        "leveldb::Repairer::TableInfo",
+        "leveldb::DBImpl::CompactMemTable",
+        "leveldb::TableBuilder::TableBuilder"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::log::Writer::AddRecord"
+      ],
+      "query": "How is a large record split across several blocks in the write-ahead log?",
+      "retrieved": [
+        "leveldb::log::Writer::AddRecord",
+        "leveldb::log::Reader::ReadRecord",
+        "leveldb::log::Writer::EmitPhysicalRecord",
+        "leveldb::WriteBatchPrinter",
+        "leveldb::DBImpl::RecoverLogFile",
+        "leveldb::VersionSet::WriteSnapshot",
+        "leveldb::log::Reader::ReadPhysicalRecord",
+        "leveldb::log::Reader",
+        "leveldb::log::Writer",
+        "leveldb::log::Writer::Writer"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::log::Reader::ReadRecord"
+      ],
+      "query": "How are fragmented log records reassembled and corrupted ones reported?",
+      "retrieved": [
+        "leveldb::log::Reader::ReadRecord",
+        "leveldb::DBImpl::RecoverLogFile",
+        "leveldb::log::Reader",
+        "leveldb::log::Writer::AddRecord",
+        "leveldb::log::Reader::ReadPhysicalRecord",
+        "leveldb::CorruptionReporter",
+        "leveldb::log::Reader::Reporter",
+        "leveldb::Repairer::ConvertLogToTable",
+        "leveldb::VersionSet::Recover",
+        "leveldb::log::Reader::ReportCorruption"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::WriteBatch::Iterate"
+      ],
+      "query": "How are the operations stored in a batch decoded one by one?",
+      "retrieved": [
+        "leveldb::WriteBatch::Iterate",
+        "leveldb::WriteBatchInternal::Contents",
+        "leveldb::WriteBatchInternal::Sequence",
+        "leveldb::DBImpl::BuildBatchGroup",
+        "leveldb::WriteBatchInternal::Count",
+        "leveldb::BlockHandle::DecodeFrom",
+        "leveldb::WriteBatchPrinter",
+        "leveldb_writebatch_iterate",
+        "leveldb::WriteBatchInternal",
+        "leveldb::WriteBatchInternal::SetContents"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::TableCache::FindTable"
+      ],
+      "query": "How is an open table file reused instead of being opened again?",
+      "retrieved": [
+        "leveldb::TableCache::FindTable",
+        "leveldb::Table::Open",
+        "leveldb::TableAndFile",
+        "leveldb::DBImpl::OpenCompactionOutputFile",
+        "leveldb::TableCache::NewIterator",
+        "leveldb::TableCacheSize",
+        "leveldb::Repairer::ScanTable",
+        "leveldb::InMemoryEnv::NewWritableFile",
+        "leveldb::PosixEnv::NewSequentialFile",
+        "leveldb::TableBuilder::TableBuilder"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::Table::Open"
+      ],
+      "query": "How is the footer and index read when an on-disk table is opened?",
+      "retrieved": [
+        "leveldb::Table::Open",
+        "leveldb::Footer::DecodeFrom",
+        "leveldb::Footer",
+        "leveldb::Table::ReadMeta",
+        "leveldb::Table::Rep",
+        "leveldb::Footer::set_index_handle",
+        "leveldb::Footer::Footer",
+        "leveldb::GetFileIterator",
+        "leveldb::TableBuilder::Finish",
+        "leveldb::Table::BlockReader"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::TableBuilder::Finish"
+      ],
+      "query": "What gets written at the end when a sorted table file is completed?",
+      "retrieved": [
+        "leveldb::TableBuilder::Finish",
+        "leveldb::DBImpl::FinishCompactionOutputFile",
+        "leveldb::DBImpl::OpenCompactionOutputFile",
+        "leveldb::TableBuilder::Flush",
+        "leveldb::BuildTable",
+        "leveldb::TableBuilder::TableBuilder",
+        "leveldb::BlockBuilder::Finish",
+        "leveldb::Footer::EncodeTo",
+        "leveldb::Repairer::WriteDescriptor",
+        "leveldb::TableBuilder::Abandon"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::TableBuilder::WriteBlock"
+      ],
+      "query": "Where is a data block compressed before being written?",
+      "retrieved": [
+        "leveldb::TableBuilder::WriteBlock",
+        "leveldb::TableBuilder::WriteRawBlock",
+        "leveldb::BlockContents",
+        "leveldb::BlockBuilder::BlockBuilder",
+        "leveldb::FileState::Append",
+        "leveldb::TableBuilder::Flush",
+        "leveldb::compression",
+        "leveldb::BlockBuilder::Add",
+        "leveldb::ReadBlock",
+        "leveldb::log::Writer::Writer"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::BlockBuilder::Add"
+      ],
+      "query": "How are keys stored using shared prefixes to save space?",
+      "retrieved": [
+        "leveldb::BlockBuilder::Add",
+        "leveldb::FilterBlockBuilder::AddKey",
+        "leveldb::LookupKey",
+        "leveldb::InternalFilterPolicy::CreateFilter",
+        "leveldb::LRUHandle::key",
+        "leveldb::EncodeKey",
+        "leveldb::LookupKey::memtable_key",
+        "leveldb::LookupKey::user_key",
+        "leveldb::LookupKey::internal_key",
+        "leveldb::LookupKey::LookupKey"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::LRUCache::Insert"
+      ],
+      "query": "How is the least recently used entry evicted when the cache is full?",
+      "retrieved": [
+        "leveldb::LRUCache::LRUCache",
+        "leveldb::LRUCache::Prune",
+        "leveldb::LRUCache::SetCapacity",
+        "leveldb_cache_create_lru",
+        "leveldb::LRUCache",
+        "leveldb::LRUCache::Insert",
+        "leveldb::LRUCache::~LRUCache",
+        "leveldb::LRUCache::LRU_Remove",
+        "leveldb::LRUCache::FinishErase",
+        "leveldb::LRUCache::LRU_Append"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::Arena::AllocateFallback"
+      ],
+      "query": "How does the memory allocator handle requests that do not fit in the current chunk?",
+      "retrieved": [
+        "leveldb::Arena::AllocateFallback",
+        "leveldb::Arena::Allocate",
+        "leveldb::Arena::AllocateNewBlock",
+        "leveldb::Arena::AllocateAligned",
+        "leveldb::Arena",
+        "leveldb::FileState::Append",
+        "leveldb::Arena::Arena",
+        "leveldb::Version::PickLevelForMemTableOutput",
+        "leveldb::DBImpl::MakeRoomForWrite",
+        "leveldb::SkipList<Key, Comparator>::NewNode"
+      ],
+      "retrieved_count": 10
+    },
+    {
+      "expected": [
+        "leveldb::PosixEnv::Schedule"
+      ],
+      "query": "How are tasks queued for execution on a separate thread?",
+      "retrieved": [
+        "leveldb::WindowsEnv::Schedule",
+        "leveldb::PosixEnv::Schedule",
+        "leveldb::WindowsEnv::BackgroundThreadMain",
+        "leveldb::PosixEnv::BackgroundThreadMain",
+        "leveldb::WindowsEnv::BackgroundWorkItem",
+        "leveldb::PosixEnv::BackgroundWorkItem",
+        "leveldb::DBImpl::BGWork",
+        "leveldb::WindowsEnv::BackgroundWorkItem::BackgroundWorkItem",
+        "leveldb::PosixEnv::BackgroundWorkItem::BackgroundWorkItem",
+        "leveldb::Schedule"
+      ],
+      "retrieved_count": 10
+    }
+  ]
+}

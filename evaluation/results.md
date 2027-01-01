@@ -1,8 +1,4 @@
-Results of the tests executed during the project lifetime
-
-Section format: date - current features - evaluation - comments
-
-29/12/2026
+# Results of the tests executed during the project lifetime
 
 ## Features
 
@@ -11,7 +7,6 @@ Section format: date - current features - evaluation - comments
 - Unique chunk IDs: generated with `Fowler–Noll–Vo hash function`, ashing in sequence file path, qualified name and text.
 - Docker Compose services managed by the application (Qdrant never stopped by application).
 - Retrieval evaluation on a gold set (Recall, Hit, MRR, nDCG), see docs/retrieval-evaluations.md for more info.
-
 
 ## Evaluation
 
@@ -22,7 +17,7 @@ with different text concatenations, and weighted named vectors.
 
 - **Dataset:** [LevelDB](https://github.com/google/leveldb) @ `2946558` (BSD 3-Clause)
 - **Excluded:** tests, benchmarks, third-party code
-- **Indexed chunks:** `<n>`
+- **Indexed chunks:** `1168`
 - **Queries:** 24
 - **Embedding model:** `qwen3-embedding:4b`
 - **Query instruction:** `Instruct: Given a code search query, retrieve relevant code snippets\nQuery: <query>`
@@ -37,9 +32,11 @@ with different text concatenations, and weighted named vectors.
 
 | ID | Hit@1 | Recall@5 | Recall@10 | MRR@10 | nDCG@10 |
 | -- | ----- | -------- | --------- | ------ | ------- |
-| S1 |       |          |           |        |         |
-| S2 |       |          |           |        |         |
-| S3 |       |          |           |        |         |
+| S1 | 0.792 | 0.958    | 1.000     | 0.864  | 0.887   |
+| S2 | 0.708 | 0.917    | 1.000     | 0.826  | 0.864   |
+| S3 | 0.708 | 0.917    | 0.958     | 0.782  | 0.821   |
+
+
 
 ### Multi vector
 

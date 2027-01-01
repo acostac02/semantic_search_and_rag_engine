@@ -114,6 +114,34 @@ void QdrantStore::put_points(const nlohmann::json &body) {
     }
 }
 
+// pvt, execute a request function with retries on network errors, 429 and 5xx. 
+// Request is passed as a lambda that returns an httplib::Response. If allow_404 is true, a 404 response is returned as-is, otherwise it throws.
+template <typename RequestFn>
+httplib::Response QdrantStore::execute_with_retry(RequestFn&& request_fn, bool allow_404) {
+    auto res = request_fn();
+
+    for (int i = 1; i < max_retry && (!res || res->status == 429 || res->status >= 500); ++i) {
+        res = request_fn();
+    }
+
+    if (!res) {
+        throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
+    }
+
+    if (allow_404 && res->status == 404) {
+        return std::move(*res);
+    }
+
+    if (res->status != 200) {
+        throw std::runtime_error(
+            "Qdrant error (" + std::to_string(res->status) + "): " + res->body
+        );
+    }
+
+    return std::move(*res);
+}
+
+
 /**
  * @brief Ensure that the collection specified in the object configuration exists and has the expected vector dimension.
  * @param dim expected dimension of the vector
@@ -139,6 +167,9 @@ void QdrantStore::ensure_collection(size_t dim) {
  */
 void QdrantStore::ensure_collection_multivector(const std::string &v1_name,
                                                 const std::string &v2_name, size_t dim) {
+    if (v1_name == v2_name) {
+        throw std::invalid_argument("Vector names must be distinct");
+    }
     const auto vectors = get_vectors_config();
 
     if (!vectors) {
@@ -169,6 +200,19 @@ void QdrantStore::clear_collection(){
     }
 }
 
+// Only check if a collection exists, do not create it or check its configuration
+bool QdrantStore::collection_exists(const std::string &coll_name) {
+    if (coll_name.empty()) {
+        throw std::invalid_argument("Collection name cannot be empty.");
+    }
+
+    const std::string path = "/collections/" + coll_name;
+    const auto res = execute_with_retry([&]() { return client_.Get(path); }, /*allow_404=*/true);
+
+    return res.status != 404;
+}
+
+// Scroll through all points in the collection and return their IDs (no payload and no vectors).
 std::vector<uint64_t> QdrantStore::get_chunk_ids() {
     std::vector<uint64_t> ids;
 
@@ -182,25 +226,12 @@ std::vector<uint64_t> QdrantStore::get_chunk_ids() {
 
     while (true) {
         const std::string payload = body.dump();
-        auto res = client_.Post(path, payload, "application/json");
-
-        // retry on network errors, 429 and 5xx
-        for (int i = 1; i < max_retry && (!res || res->status == 429 || res->status >= 500); ++i) {
-            res = client_.Post(path, payload, "application/json");
-        }
-
-        if (!res) {
-            throw std::runtime_error("Qdrant unreachable after max retries: " + httplib::to_string(res.error()));
-        }
-
-        if (res->status != 200) {
-            throw std::runtime_error(
-                "Qdrant error (" + std::to_string(res->status) + "): " + res->body
-            );
-        }
+        const auto res = execute_with_retry([&]() {
+            return client_.Post(path, payload, "application/json");
+        });
 
         try {
-            const auto response_body = nlohmann::json::parse(res->body);
+            const auto response_body = nlohmann::json::parse(res.body);
             const auto &result = response_body.at("result");
 
             for (const auto &point : result.at("points")) {

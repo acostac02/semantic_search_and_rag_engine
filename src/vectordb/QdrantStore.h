@@ -26,6 +26,7 @@ struct Qdrant_config {
 class QdrantStore final : public IVectorStore {
 public:
     explicit QdrantStore(const Qdrant_config& conf);
+    bool collection_exists(const std::string &coll_name) override;
     void ensure_collection(size_t dim) override;
     void ensure_collection_multivector(const std::string &v1_name, const std::string &v2_name, size_t dim) override;
 
@@ -49,6 +50,9 @@ private:
 
     static nlohmann::json make_point(const Chunk& c, nlohmann::json vector);
     void put_points(const nlohmann::json& body);
+
+    template <typename RequestFn>
+    httplib::Response execute_with_retry(RequestFn&& request_fn, bool allow_404 = false);
 };
 
 

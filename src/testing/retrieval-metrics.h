@@ -166,10 +166,22 @@ inline Metrics evaluate_one(const GoldItem& g,
  * @throws std::runtime_error If the gold file is invalid, or the embedder or
  *         the vector store fail.
  */
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <nlohmann/json.hpp>
+
 inline void run_evaluation(const std::filesystem::path& gold_path,
-                    ServiceManager& manager,
-                    const ServiceSpecs& embedder_service,
-                    const CodeSearcher& code_searcher) {
+                           const std::filesystem::path& output_json_path,
+                           const std::string& collection_name,
+                           ServiceManager& manager,
+                           const ServiceSpecs& embedder_service,
+                           const CodeSearcher& code_searcher) {
 
     const std::vector<GoldItem> gold = load_gold(gold_path);
     if (gold.empty()) {
@@ -183,13 +195,19 @@ inline void run_evaluation(const std::filesystem::path& gold_path,
     std::vector<std::vector<SearchResult>> all_hits;
     all_hits.reserve(gold.size());
 
-    //start embedder container
+    // start embedder container
     {
         ScopedService guard(manager, embedder_service);
         for (const auto& g : gold) {
             all_hits.push_back(code_searcher.search(g.q, k_max));
         }
-    }  //stop embedder container
+    } // stop embedder container
+
+    nlohmann::json root = {
+        {"collection", collection_name},
+        {"queries", nlohmann::json::array()},
+        {"fails_at_5", nlohmann::json::array()}
+    };
 
     std::map<size_t, Metrics> sum;
 
@@ -197,27 +215,25 @@ inline void run_evaluation(const std::filesystem::path& gold_path,
         const auto& g = gold[i];
         const auto& hits = all_hits[i];
 
-        std::cout << "results for query: " << g.q << "\n\n";
-        std::cout << "ground truths: " << "\n";
+        nlohmann::json item;
+        item["query"] = g.q;
 
-        for (auto &truth = g.expected; auto &eg : truth) {
-            std::cout << eg.name << std::endl;
-        }
-        std::cout << "\n\n";
-
-        if (hits.empty()) {
-            std::cout << "[WARN] no results for: " << g.q << "\n";
+        // Ground truths
+        item["expected"] = nlohmann::json::array();
+        for (const auto& eg : g.expected) {
+            item["expected"].push_back(eg.name);
         }
 
-        std::cout << "retrieved: " << std::endl;
-
-        auto &sr = all_hits[i];
-        std::cout << sr.size() << std::endl;
-
-        for (auto &j : sr) {
-            std::cout << j.chunk.qualified_name << std::endl;
+        // Retrieved
+        item["retrieved_count"] = hits.size();
+        item["retrieved"] = nlohmann::json::array();
+        for (const auto& j : hits) {
+            item["retrieved"].push_back(j.chunk.qualified_name);
         }
 
+        root["queries"].push_back(std::move(item));
+
+        // Metrics for each k
         for (const size_t k : ks) {
             const Metrics m = evaluate_one(g, hits, k);
             sum[k].recall += m.recall;
@@ -225,32 +241,60 @@ inline void run_evaluation(const std::filesystem::path& gold_path,
             sum[k].mrr    += m.mrr;
             sum[k].ndcg   += m.ndcg;
 
-            if (k == 5 && m.hit == 0.0) {                  // fail diagnostic
-                std::cout << "\nFAIL@5: " << g.q << "\n";
+            if (k == 5 && m.hit == 0.0) {
+                nlohmann::json fail_entry;
+                fail_entry["query"] = g.q;
+
+                fail_entry["expected"] = nlohmann::json::array();
                 for (const auto& e : g.expected) {
-                    std::cout << "  expected: " << e.name
-                              << " (" << to_string(e.kind) << ")\n";
+                    fail_entry["expected"].push_back({
+                        {"name", e.name},
+                        {"kind", to_string(e.kind)}
+                    });
                 }
-                std::cout << "  got:\n";
+
+                fail_entry["got"] = nlohmann::json::array();
                 for (size_t r = 0; r < std::min<size_t>(5, hits.size()); ++r) {
-                    std::cout << "    " << r + 1 << ". "
-                              << hits[r].chunk.qualified_name
-                              << " (" << to_string(hits[r].chunk.kind) << ")  score="
-                              << std::fixed << std::setprecision(3) << hits[r].score << "\n";
+                    fail_entry["got"].push_back({
+                        {"rank", r + 1},
+                        {"qualified_name", hits[r].chunk.qualified_name},
+                        {"kind", to_string(hits[r].chunk.kind)},
+                        {"score", hits[r].score}
+                    });
                 }
+
+                root["fails_at_5"].push_back(std::move(fail_entry));
             }
         }
     }
 
+    // Final evaluation metrics
     const double n = static_cast<double>(gold.size());
-    std::cout << "\n=== " << gold.size() << " queries ===\n";
+    root["evaluation"] = {
+        {"total_queries", gold.size()},
+        {"metrics", nlohmann::json::object()}
+    };
+
     for (const size_t k : ks) {
-        std::cout << "k=" << std::setw(2) << k
-                  << "  recall=" << std::fixed << std::setprecision(3) << sum[k].recall / n
-                  << "  hit="    << sum[k].hit / n
-                  << "  mrr="    << sum[k].mrr / n
-                  << "  ndcg="   << sum[k].ndcg / n << "\n";
+        root["evaluation"]["metrics"][std::to_string(k)] = {
+            {"recall", sum[k].recall / n},
+            {"hit",    sum[k].hit / n},
+            {"mrr",    sum[k].mrr / n},
+            {"ndcg",   sum[k].ndcg / n}
+        };
     }
+
+    if (output_json_path.has_parent_path()) {
+        std::filesystem::create_directories(output_json_path.parent_path());
+    }
+
+    std::ofstream out(output_json_path);
+    if (!out) {
+        throw std::runtime_error("Cannot open output file: " + output_json_path.string());
+    }
+    out << root.dump(2) << '\n';
 }
+
+
 
 #endif //SEMANTIC_CODE_RESEARCH_TESTING_H

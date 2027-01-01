@@ -24,6 +24,7 @@ class IVectorStore {
 
 public:
     virtual ~IVectorStore() = default;
+    virtual bool collection_exists(const std::string &coll_name) = 0;
     virtual void ensure_collection(size_t dim) = 0;
     virtual void ensure_collection_multivector(const std::string &v1_name, const std::string &v2_name, size_t dim) = 0;
 

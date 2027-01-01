@@ -1,0 +1,226 @@
+[
+  {
+    "q": "when db create itself new, where it make the file that tell how it is going to be?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::NewDB",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "where db delete old files it dont need anymore?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::RemoveObsoleteFiles",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if db goes down, how it get back the things inserted before the crash?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::RecoverLogFile",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "the temporary saved things in ram how they go in the ssd?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::CompactMemTable",
+        "kind": "function"
+      },
+      {
+        "name": "leveldb::DBImpl::WriteLevel0Table",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "when db start cleaning up by itself without me asking?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::MaybeScheduleCompaction",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if i ask value of a key, where db look first and where after? (ram o disk)",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::Get",
+        "kind": "function"
+      },
+      {
+        "name": "leveldb::Version::Get",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if two or more people write together, db glue them in one write how??",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::BuildBatchGroup",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "why db get slow on write when there is too much files?",
+    "expected": [
+      {
+        "name": "leveldb::DBImpl::MakeRoomForWrite",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "db have many level to merge, how it know which one is more urgent?",
+    "expected": [
+      {
+        "name": "leveldb::VersionSet::Finalize",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if db have to unite files how it choose what to unite?",
+    "expected": [
+      {
+        "name": "leveldb::VersionSet::PickCompaction",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "when db add or remove a file, where it write down the new list?",
+    "expected": [
+      {
+        "name": "leveldb::VersionSet::LogAndApply",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "when db can move file to next level without rewrite it?",
+    "expected": [
+      {
+        "name": "leveldb::Compaction::IsTrivialMove",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if the db flush a table how db decide what level it will be put?",
+    "expected": [
+      {
+        "name": "leveldb::Version::PickLevelForMemTableOutput",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if record is too big for one block of wal, how db cut it in pieces?",
+    "expected": [
+      {
+        "name": "leveldb::log::Writer::AddRecord",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if db log is broken how it tell me? and how it glue togheter the pieces of one record?",
+    "expected": [
+      {
+        "name": "leveldb::log::Reader::ReadRecord",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if batch have many operations inside, how db read them one by one?",
+    "expected": [
+      {
+        "name": "leveldb::WriteBatch::Iterate",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "How is an open table file reused instead of being opened again?",
+    "expected": [
+      {
+        "name": "leveldb::TableCache::FindTable",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "if db open a table saved in ssd how it read footer and indices?",
+    "expected": [
+      {
+        "name": "leveldb::Table::Open",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "when db complete a ordered table what is inserted at the table ending?",
+    "expected": [
+      {
+        "name": "leveldb::TableBuilder::Finish",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "where db squeeze the block before write it?",
+    "expected": [
+      {
+        "name": "leveldb::TableBuilder::WriteBlock",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": " if users insert key that are partially the same at the begin, how db improve space saving?",
+    "expected": [
+      {
+        "name": "leveldb::BlockBuilder::Add",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "cache is full, how db choose which old thing to throw away?",
+    "expected": [
+      {
+        "name": "leveldb::LRUCache::Insert",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": " if a request dont enter in the actual chunk how db decides how to manage allocation?",
+    "expected": [
+      {
+        "name": "leveldb::Arena::AllocateFallback",
+        "kind": "function"
+      }
+    ]
+  },
+  {
+    "q": "db have jobs to do later, how it put them in line for another thread?",
+    "expected": [
+      {
+        "name": "leveldb::PosixEnv::Schedule",
+        "kind": "function"
+      }
+    ]
+  }
+]

@@ -26,34 +26,34 @@
 extern "C" const TSLanguage *tree_sitter_cpp();
 
 namespace {
-    void evaluate(std::filesystem::path gold_path,
-             ServiceManager &manager,
-             ServiceSpecs &embedder_specs,
+    void evaluate(
+        const std::filesystem::path& gold_path,
+        const std::filesystem::path& run_output_dir,
+        ServiceManager &manager,
+        ServiceSpecs &embedder_specs,
+        IEmbedder &embedder,
+        const std::string &qdrant_host,
+        int qdrant_port,
+        const std::vector<std::string> &collection_names
+    ) {
 
-             IEmbedder &embedder,
-
-             const std::string &qdrant_host,
-             int qdrant_port,
-
-             const std::vector<std::string> &collection_names
-            ){
-
-        for(const auto &c : collection_names){
-
-            Qdrant_config qdrant_conf{
+    for (const auto &c : collection_names) {
+        Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
             c,
-            };
+        };
 
-            QdrantStore qdrant_store(qdrant_conf);
-            CodeSearcher code_searcher(embedder, qdrant_store); //
+        QdrantStore qdrant_store(qdrant_conf);
+        CodeSearcher code_searcher(embedder, qdrant_store);
 
-            std::cout << "EVAULATION FOR COLLECTION: " << c << std::endl;
-            run_evaluation(gold_path, manager, embedder_specs, code_searcher);
-            std::cout <<"\n"<<std::endl;
-        }
+        std::filesystem::path collection_json_path = run_output_dir / (c + ".json");
+
+        std::cout << "EVALUATION FOR COLLECTION: " << c << std::endl;
+        run_evaluation(gold_path, collection_json_path, c, manager, embedder_specs, code_searcher);
+        std::cout << "\n" << std::endl;
     }
+}
 }
 
 int main(int argc, char* argv[]) {
@@ -135,7 +135,7 @@ int main(int argc, char* argv[]) {
         Qdrant_config qdrant_conf{
             qdrant_host,
             qdrant_port,
-            "path_qname_text_collection_sv",
+            "qname_text_collection_mv",
         };
 
         LlmConfig llm_config{
@@ -157,22 +157,51 @@ int main(int argc, char* argv[]) {
         QdrantStore qdrant_store(qdrant_conf);
         CodeSearcher code_searcher(embedder, qdrant_store);
 
-        qdrant_store.ensure_collection(embedder_dimensions);
+        {
+            std::vector<std::string> collection_names = {"path_qname_text_collection_sv","qname_text_collection_sv", "text_collection_sv"};
+            std::vector <std::string> not_existing_collections;
+
+            for(auto &c : collection_names){
+                if(!qdrant_store.collection_exists(c)){
+                    not_existing_collections.push_back(c);
+                }
+            }
+
+            if(!not_existing_collections.empty()){
+                std::cerr << "Cannot evaluate, the following collections do not exist in Qdrant: " << std::endl;
+                for(const auto &c : not_existing_collections){
+                    std::cerr << c << " " << std::endl;
+                }
+                exit(1);
+            }
+            else{
+                std::cerr << "All collections exist, proceeding with evaluation. \n" << std::endl;
+            }
+            
+            std::string output_json_dir = get_required_env_str("EVALUATION_RESULTS_DIR", env);
+            std::filesystem::path base_dir = output_json_dir.empty() ? "eval_results" : output_json_dir;
+
+            auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+            std::string run_folder = std::format("run_{:%Y-%m-%d_%H-%M-%S}", now);
+            std::filesystem::path run_output_dir = base_dir / run_folder;
+
+            evaluate(gold_path, run_output_dir, manager, embedder_service, embedder, qdrant_host, qdrant_port, collection_names);
+        }
+    
+
+        qdrant_store.ensure_collection_multivector("nv1", "nv2", embedder_dimensions);
 
         //INDEX THE PROJECT
         //Build indexer, build the scoped service (manages the automatic compose up and stop of the embedder)
         //and index the project
         
         {
-            auto index_mode = IndexMode::SingleVector;
+            auto index_mode = IndexMode::NamedVectors;
             Indexer indexer(embedder, registry, qdrant_store, index_mode);
             ScopedService guard(manager, embedder_service);
-            indexer.index_project(target_path, true);
+            indexer.index_project(target_path, false);
         }
         
-
-        //std::vector<std::string> collection_names = {"path_qname_test_collection_sv","qname_text_collection_sv"};
-        //evaluate(gold_path, manager, embedder_service, embedder, qdrant_host, qdrant_port, collection_names);
 
         //EXAMPLE OF SEARCH
         /*

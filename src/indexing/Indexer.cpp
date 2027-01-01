@@ -98,7 +98,7 @@ void Indexer::flush_single(){
     texts.reserve(pending_.size());
 
     for (auto &c: pending_) {
-        texts.push_back(to_utf8(c.file_path) + "\n" + c.qualified_name + "\n" + c.text); //
+        texts.push_back(c.text); //
     }
 
     const auto vectors = embedder_.embed_documents(texts);
@@ -120,6 +120,7 @@ void Indexer::flush_named() {
     std::vector<std::string> nv2_texts;
     nv2_texts.reserve(pending_.size());
 
+    // qname_text_collection_mv: nv1 = qualified_name, nv2 = text
     for (const auto &c : pending_) { //
         nv1_texts.push_back(c.qualified_name);
         nv2_texts.push_back(c.text);
